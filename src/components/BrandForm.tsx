@@ -227,7 +227,22 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
         if (data.seo.focusKeywordPlacement) setFocusKeywordPlacement(data.seo.focusKeywordPlacement);
       }
       if (data.referenceContent?.length) setReferenceContent(data.referenceContent);
-      setSuccess("Huisstijl gedetecteerd! Controleer de velden.");
+      if (data.contentStructure) {
+        if (data.contentStructure.introStyle) setIntroStyle(data.contentStructure.introStyle);
+        if (data.contentStructure.outroStyle) setOutroStyle(data.contentStructure.outroStyle);
+        if (data.contentStructure.preferredCtaText) setPreferredCtaText(data.contentStructure.preferredCtaText);
+        if (data.contentStructure.preferredCtaUrl) setPreferredCtaUrl(data.contentStructure.preferredCtaUrl);
+      }
+
+      // Toon samenvatting van wat er gevonden is
+      const found = [];
+      if (data.style?.primaryColor) found.push("kleuren");
+      if (data.style?.fontHeading) found.push("fonts");
+      if (data.tone?.kenmerken?.length) found.push("tone of voice");
+      if (data.referenceContent?.length) found.push(`${data.referenceContent.length} blogposts`);
+      if (data.siteStructure?.pages?.length) found.push(`${data.siteStructure.pages.length} pagina's`);
+      if (data.siteStructure?.blogCategories?.length) found.push(`categorieën`);
+      setSuccess(`✓ Analyse klaar — gevonden: ${found.join(", ")}. Controleer en sla op.`);
     } catch (err: any) { setError(err.message); }
     finally { setDetecting(false); }
   }
@@ -417,7 +432,7 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
                 {detecting ? "Analyseren..." : "Detecteer stijl"}
               </button>
             </div>
-            {detecting && <p style={{ fontSize: "12px", color: "var(--accent)", marginTop: "6px" }}>AI analyseert de website... 15-30 sec</p>}
+            {detecting && <p style={{ fontSize: "12px", color: "var(--accent)", marginTop: "6px" }}>AI analyseert website, blogposts, pagina's en schrijfstijl... 20-40 sec</p>}
           </Field>
         </Section>
 
