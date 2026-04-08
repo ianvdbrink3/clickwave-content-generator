@@ -15,51 +15,84 @@ export default function BrandsPage() {
       .catch(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="text-gray-500 animate-pulse">Laden...</p>;
+  if (loading) return <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>Laden...</p>;
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Brands</h1>
-        <Link href="/brands/new" className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "28px" }}>
+        <div>
+          <h1 style={{ fontSize: "22px", fontWeight: 600, color: "var(--text)", margin: 0, letterSpacing: "-0.02em" }}>Klanten</h1>
+          <p style={{ color: "var(--text-muted)", fontSize: "13.5px", marginTop: "4px" }}>{brands.length} brand profile{brands.length !== 1 ? "s" : ""}</p>
+        </div>
+        <Link href="/brands/new" style={{
+          padding: "8px 16px", background: "var(--accent)", color: "white",
+          borderRadius: "8px", fontSize: "13.5px", fontWeight: 500, textDecoration: "none",
+        }}>
           + Nieuwe klant
         </Link>
       </div>
 
       {brands.length === 0 ? (
-        <div className="text-center py-16">
-          <p className="text-gray-500 mb-4">Nog geen klanten toegevoegd</p>
-          <Link href="/brands/new" className="text-blue-400 hover:text-blue-300 text-sm">Voeg je eerste klant toe →</Link>
+        <div style={{ textAlign: "center", padding: "64px", background: "var(--bg-card)", borderRadius: "12px", border: "1px solid var(--border-subtle)" }}>
+          <p style={{ color: "var(--text-muted)", marginBottom: "12px" }}>Nog geen klanten</p>
+          <Link href="/brands/new" style={{ color: "var(--accent)", fontSize: "13.5px", textDecoration: "none" }}>Voeg je eerste klant toe →</Link>
         </div>
       ) : (
-        <div className="bg-[#111827] border border-gray-800 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
+        <div style={{ background: "var(--bg-card)", borderRadius: "12px", border: "1px solid var(--border-subtle)", overflow: "hidden" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13.5px" }}>
             <thead>
-              <tr className="border-b border-gray-800">
-                <th className="text-left px-5 py-3 text-gray-400 font-medium">Naam</th>
-                <th className="text-left px-5 py-3 text-gray-400 font-medium">Website</th>
-                <th className="text-left px-5 py-3 text-gray-400 font-medium">WordPress</th>
-                <th className="text-left px-5 py-3 text-gray-400 font-medium">Referenties</th>
-                <th className="text-left px-5 py-3 text-gray-400 font-medium">Bijgewerkt</th>
-                <th className="px-5 py-3"></th>
+              <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                {["Naam", "Website", "WordPress", "Referenties", "Bijgewerkt", ""].map((h, i) => (
+                  <th key={i} style={{
+                    textAlign: i === 5 ? "right" : "left",
+                    padding: "11px 16px",
+                    color: "var(--text-dim)",
+                    fontWeight: 500,
+                    fontSize: "11.5px",
+                    letterSpacing: "0.04em",
+                    textTransform: "uppercase",
+                  }}>{h}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {brands.map(brand => (
-                <tr key={brand.id} className="border-b border-gray-800/50 hover:bg-gray-800/30">
-                  <td className="px-5 py-3 font-medium text-white">{brand.name}</td>
-                  <td className="px-5 py-3 text-gray-400">{brand.websiteUrl.replace(/^https?:\/\//, "")}</td>
-                  <td className="px-5 py-3">
-                    <span className={`inline-flex items-center gap-1.5 text-xs ${brand.wp.username ? "text-green-400" : "text-yellow-400"}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${brand.wp.username ? "bg-green-400" : "bg-yellow-400"}`} />
+              {brands.map((brand, idx) => (
+                <tr key={brand.id} style={{
+                  borderBottom: idx < brands.length - 1 ? "1px solid var(--border-subtle)" : "none",
+                  transition: "background 0.1s",
+                }}
+                onMouseEnter={e => (e.currentTarget.style.background = "var(--bg-elevated)")}
+                onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
+                >
+                  <td style={{ padding: "12px 16px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: brand.style.primaryColor, flexShrink: 0 }} />
+                      <span style={{ fontWeight: 500, color: "var(--text)" }}>{brand.name}</span>
+                    </div>
+                  </td>
+                  <td style={{ padding: "12px 16px", color: "var(--text-muted)" }}>
+                    {brand.websiteUrl.replace(/^https?:\/\//, "")}
+                  </td>
+                  <td style={{ padding: "12px 16px" }}>
+                    <span style={{
+                      fontSize: "11px", fontWeight: 500, padding: "2px 8px", borderRadius: "20px",
+                      background: brand.wp.username ? "rgba(62,207,142,0.1)" : "rgba(251,191,36,0.1)",
+                      color: brand.wp.username ? "var(--success)" : "var(--warning)",
+                    }}>
                       {brand.wp.username ? "Verbonden" : "Niet ingesteld"}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-gray-400">{brand.referenceContent.length}</td>
-                  <td className="px-5 py-3 text-gray-500 text-xs">{new Date(brand.updatedAt).toLocaleDateString("nl-NL")}</td>
-                  <td className="px-5 py-3 text-right">
-                    <Link href={`/brands/${brand.id}/generate`} className="text-blue-400 hover:text-blue-300 text-xs mr-3">Genereer</Link>
-                    <Link href={`/brands/${brand.id}`} className="text-gray-400 hover:text-gray-300 text-xs">Bewerk</Link>
+                  <td style={{ padding: "12px 16px", color: "var(--text-muted)" }}>{brand.referenceContent.length}</td>
+                  <td style={{ padding: "12px 16px", color: "var(--text-dim)", fontSize: "12px" }}>
+                    {new Date(brand.updatedAt).toLocaleDateString("nl-NL")}
+                  </td>
+                  <td style={{ padding: "12px 16px", textAlign: "right" }}>
+                    <Link href={`/brands/${brand.id}/generate`} style={{ color: "var(--accent)", fontSize: "12.5px", textDecoration: "none", marginRight: "16px" }}>
+                      Genereer
+                    </Link>
+                    <Link href={`/brands/${brand.id}`} style={{ color: "var(--text-muted)", fontSize: "12.5px", textDecoration: "none" }}>
+                      Bewerk
+                    </Link>
                   </td>
                 </tr>
               ))}

@@ -8,11 +8,15 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // Check auth cookie
   const token = req.cookies.get("auth_token")?.value;
-  const expectedToken = process.env.APP_PASSWORD
-    ? Buffer.from(`authenticated:${process.env.APP_PASSWORD}`).toString("base64")
-    : null;
+  const appPassword = process.env.APP_PASSWORD;
+
+  if (!appPassword) {
+    return NextResponse.redirect(new URL("/login", req.url));
+  }
+
+  // Gebruik btoa() — werkt in Edge Runtime (geen Buffer beschikbaar)
+  const expectedToken = btoa(`authenticated:${appPassword}`);
 
   if (!token || token !== expectedToken) {
     if (pathname.startsWith("/api/")) {

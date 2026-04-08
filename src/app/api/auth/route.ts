@@ -16,14 +16,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Onjuist wachtwoord" }, { status: 401 });
   }
 
-  const token = Buffer.from(`authenticated:${correctPassword}`).toString("base64");
+  // Gebruik btoa() zodat token overeenkomt met wat proxy.ts verwacht
+  const token = btoa(`authenticated:${correctPassword}`);
 
   const cookieStore = await cookies();
   cookieStore.set("auth_token", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 30, // 30 dagen
+    maxAge: 60 * 60 * 24 * 30,
     path: "/",
   });
 

@@ -1,14 +1,17 @@
 import Nav from "@/components/Nav";
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen">
+    <div style={{ display: "flex", minHeight: "100vh" }}>
       <Nav />
-      <main className="flex-1 p-8 ml-64">{children}</main>
+      <main style={{
+        flex: 1,
+        marginLeft: "220px",
+        padding: "40px 48px",
+        maxWidth: "calc(100vw - 220px)",
+      }}>
+        {children}
+      </main>
     </div>
   );
 }

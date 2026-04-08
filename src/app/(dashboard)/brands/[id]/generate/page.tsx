@@ -14,8 +14,6 @@ export default function GeneratePage() {
   const [error, setError] = useState("");
   const [publishResult, setPublishResult] = useState<any>(null);
   const [showRawHtml, setShowRawHtml] = useState(false);
-
-  // Briefing state
   const [type, setType] = useState<"blog" | "page">("blog");
   const [topic, setTopic] = useState("");
   const [title, setTitle] = useState("");
@@ -33,256 +31,247 @@ export default function GeneratePage() {
   }, [id]);
 
   async function handleGenerate() {
-    setGenerating(true);
-    setError("");
-    setContent(null);
-    setPublishResult(null);
-
+    setGenerating(true); setError(""); setContent(null); setPublishResult(null);
     const briefing: ContentBriefing = {
-      brandId: id,
-      type,
-      topic,
-      targetLength,
+      brandId: id, type, topic, targetLength,
       ...(title && { title }),
       ...(keywords && { keywords: keywords.split(",").map(k => k.trim()).filter(Boolean) }),
       ...(secondaryKeywords && { secondaryKeywords: secondaryKeywords.split(",").map(k => k.trim()).filter(Boolean) }),
       ...(additionalInstructions && { additionalInstructions }),
       ...(internalLinks && { internalLinksToInclude: internalLinks.split("\n").map(l => l.trim()).filter(Boolean) }),
     };
-
     try {
-      const res = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(briefing),
-      });
+      const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(briefing) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Generatie mislukt");
       setContent(data);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setGenerating(false);
-    }
+    } catch (err: any) { setError(err.message); }
+    finally { setGenerating(false); }
   }
 
   async function handlePublish() {
     if (!content) return;
-    setPublishing(true);
-    setError("");
+    setPublishing(true); setError("");
     try {
-      const res = await fetch("/api/publish", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brandId: id, content, type }),
-      });
+      const res = await fetch("/api/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brandId: id, content, type }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Publicatie mislukt");
       setPublishResult(data);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setPublishing(false);
-    }
+    } catch (err: any) { setError(err.message); }
+    finally { setPublishing(false); }
   }
 
-  if (loading) return <p className="text-gray-500 animate-pulse">Laden...</p>;
-  if (!brand) return <p className="text-red-400">Brand niet gevonden</p>;
+  if (loading) return <p style={{ color: "var(--text-muted)" }}>Laden...</p>;
+  if (!brand) return <p style={{ color: "var(--error)" }}>Brand niet gevonden</p>;
 
-  const inputCls = "w-full px-3 py-2 bg-[#1f2937] border border-gray-700 rounded-lg text-sm text-white placeholder-gray-600 focus:outline-none focus:border-blue-500";
+  const inp = { width: "100%", padding: "9px 12px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "8px", color: "var(--text)", fontSize: "13.5px", outline: "none", fontFamily: "inherit" } as React.CSSProperties;
+  const lbl = { display: "block", fontSize: "12px", fontWeight: 500, color: "var(--text-muted)", marginBottom: "5px" } as React.CSSProperties;
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{brand.name}</h1>
-        <p className="text-gray-500 text-sm">Content genereren</p>
+      <div style={{ marginBottom: "28px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px" }}>
+          <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: brand.style.primaryColor }} />
+          <h1 style={{ fontSize: "22px", fontWeight: 600, color: "var(--text)", margin: 0, letterSpacing: "-0.02em" }}>
+            {brand.name}
+          </h1>
+        </div>
+        <p style={{ color: "var(--text-muted)", fontSize: "13.5px", marginLeft: "18px" }}>Content genereren</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Linkerkolom: briefing */}
-        <div className="space-y-4">
-          <div className="bg-[#111827] border border-gray-800 rounded-xl p-5 space-y-4">
-            <h2 className="font-semibold text-lg">Briefing</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", alignItems: "start" }}>
 
-            <div className="flex gap-2">
+        {/* Briefing */}
+        <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
+          <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text)", margin: 0 }}>Briefing</h2>
+
+          {/* Type toggle */}
+          <div>
+            <label style={lbl}>Type</label>
+            <div style={{ display: "flex", gap: "6px" }}>
               {(["blog", "page"] as const).map(t => (
-                <button
-                  key={t}
-                  onClick={() => setType(t)}
-                  className={`px-4 py-2 rounded-lg text-sm transition-colors ${type === t ? "bg-blue-600 text-white" : "bg-gray-800 text-gray-400 hover:bg-gray-700"}`}
-                >
+                <button key={t} onClick={() => setType(t)} style={{
+                  padding: "7px 16px", borderRadius: "7px", fontSize: "13px", fontWeight: 500,
+                  cursor: "pointer", fontFamily: "inherit", transition: "all 0.15s",
+                  background: type === t ? "var(--accent)" : "var(--bg-elevated)",
+                  color: type === t ? "white" : "var(--text-muted)",
+                  border: `1px solid ${type === t ? "var(--accent)" : "var(--border)"}`,
+                }}>
                   {t === "blog" ? "Blogartikel" : "Pagina"}
                 </button>
               ))}
             </div>
-
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">Onderwerp / briefing *</label>
-              <textarea
-                value={topic}
-                onChange={e => setTopic(e.target.value)}
-                rows={5}
-                placeholder="Beschrijf zo gedetailleerd mogelijk wat je wilt..."
-                className={inputCls + " resize-y"}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">Gewenste titel (optioneel)</label>
-              <input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="Laat leeg om automatisch te genereren" className={inputCls} />
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">Focus keywords (komma-gescheiden)</label>
-              <input type="text" value={keywords} onChange={e => setKeywords(e.target.value)} placeholder="keyword 1, keyword 2" className={inputCls} />
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">Secundaire keywords (komma-gescheiden)</label>
-              <input type="text" value={secondaryKeywords} onChange={e => setSecondaryKeywords(e.target.value)} placeholder="secondary 1, secondary 2" className={inputCls} />
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">Lengte</label>
-              <select value={targetLength} onChange={e => setTargetLength(e.target.value as ContentBriefing["targetLength"])} className={inputCls}>
-                <option value="kort">Kort (~500 woorden)</option>
-                <option value="middel">Middel (~1000 woorden)</option>
-                <option value="lang">Lang (~1500 woorden)</option>
-                <option value="uitgebreid">Uitgebreid (~2500 woorden)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">Extra instructies (optioneel)</label>
-              <textarea value={additionalInstructions} onChange={e => setAdditionalInstructions(e.target.value)} rows={3} placeholder="Speciale wensen, invalshoek, etc." className={inputCls + " resize-y"} />
-            </div>
-
-            <div>
-              <label className="block text-sm text-gray-400 mb-1">Interne links (één per regel, optioneel)</label>
-              <textarea
-                value={internalLinks}
-                onChange={e => setInternalLinks(e.target.value)}
-                rows={2}
-                placeholder={`${brand.websiteUrl}/diensten/\n${brand.websiteUrl}/contact/`}
-                className={inputCls + " resize-y"}
-              />
-            </div>
-
-            <button
-              onClick={handleGenerate}
-              disabled={generating || !topic.trim()}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 disabled:text-gray-500 text-white font-medium rounded-lg transition-colors"
-            >
-              {generating ? "Content wordt gegenereerd..." : "Genereer content"}
-            </button>
           </div>
+
+          <div>
+            <label style={lbl}>Onderwerp *</label>
+            <textarea value={topic} onChange={e => setTopic(e.target.value)} rows={4}
+              placeholder="Beschrijf zo gedetailleerd mogelijk wat je wilt..."
+              style={{ ...inp, resize: "vertical" }} />
+          </div>
+
+          <div>
+            <label style={lbl}>Gewenste titel <span style={{ color: "var(--text-dim)", fontWeight: 400 }}>(optioneel)</span></label>
+            <input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="Laat leeg voor automatisch" style={inp} />
+          </div>
+
+          <div>
+            <label style={lbl}>Focus keywords <span style={{ color: "var(--text-dim)", fontWeight: 400 }}>(komma-gescheiden)</span></label>
+            <input type="text" value={keywords} onChange={e => setKeywords(e.target.value)} placeholder="keyword 1, keyword 2" style={inp} />
+          </div>
+
+          <div>
+            <label style={lbl}>Secundaire keywords</label>
+            <input type="text" value={secondaryKeywords} onChange={e => setSecondaryKeywords(e.target.value)} placeholder="secondary 1, secondary 2" style={inp} />
+          </div>
+
+          <div>
+            <label style={lbl}>Lengte</label>
+            <select value={targetLength} onChange={e => setTargetLength(e.target.value as ContentBriefing["targetLength"])}
+              style={{ ...inp, cursor: "pointer" }}>
+              <option value="kort">Kort (~500 woorden)</option>
+              <option value="middel">Middel (~1000 woorden)</option>
+              <option value="lang">Lang (~1500 woorden)</option>
+              <option value="uitgebreid">Uitgebreid (~2500 woorden)</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={lbl}>Extra instructies</label>
+            <textarea value={additionalInstructions} onChange={e => setAdditionalInstructions(e.target.value)} rows={2}
+              placeholder="Speciale wensen, invalshoek, etc."
+              style={{ ...inp, resize: "vertical" }} />
+          </div>
+
+          <div>
+            <label style={lbl}>Interne links <span style={{ color: "var(--text-dim)", fontWeight: 400 }}>(één per regel)</span></label>
+            <textarea value={internalLinks} onChange={e => setInternalLinks(e.target.value)} rows={2}
+              placeholder={`${brand.websiteUrl}/diensten/`}
+              style={{ ...inp, resize: "vertical" }} />
+          </div>
+
+          <button onClick={handleGenerate} disabled={generating || !topic.trim()} style={{
+            padding: "11px 24px",
+            background: generating || !topic.trim() ? "var(--bg-elevated)" : "var(--accent)",
+            border: "none", borderRadius: "9px",
+            color: generating || !topic.trim() ? "var(--text-dim)" : "white",
+            fontSize: "14px", fontWeight: 600, cursor: generating || !topic.trim() ? "not-allowed" : "pointer",
+            fontFamily: "inherit", transition: "all 0.15s",
+          }}>
+            {generating ? "Genereren..." : "Genereer content →"}
+          </button>
         </div>
 
-        {/* Rechterkolom: preview */}
-        <div className="space-y-4">
+        {/* Preview */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {error && (
-            <div className="bg-red-900/30 border border-red-800 rounded-xl p-4 text-red-300 text-sm">{error}</div>
+            <div style={{ padding: "12px 16px", background: "rgba(248,113,113,0.08)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: "8px", color: "var(--error)", fontSize: "13.5px" }}>
+              {error}
+            </div>
           )}
 
           {generating && (
-            <div className="bg-[#111827] border border-gray-800 rounded-xl p-12 text-center">
-              <div className="animate-pulse">
-                <div className="w-8 h-8 bg-blue-600 rounded-full mx-auto mb-4" />
-                <p className="text-gray-400">Content wordt gegenereerd...</p>
-                <p className="text-gray-600 text-xs mt-1">Dit kan 10-30 seconden duren</p>
-              </div>
+            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "48px 24px", textAlign: "center" }}>
+              <div style={{ width: "32px", height: "32px", borderRadius: "50%", border: "2px solid var(--accent)", borderTopColor: "transparent", margin: "0 auto 16px", animation: "spin 0.8s linear infinite" }} />
+              <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: 0 }}>Content wordt gegenereerd...</p>
+              <p style={{ color: "var(--text-dim)", fontSize: "12px", margin: "4px 0 0" }}>10–30 seconden</p>
+              <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
             </div>
           )}
 
           {content && !generating && (
-            <div className="bg-[#111827] border border-gray-800 rounded-xl p-5 space-y-4">
-              <h2 className="font-semibold text-lg">Preview</h2>
+            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "24px", display: "flex", flexDirection: "column", gap: "14px" }}>
+              <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text)", margin: 0 }}>Preview</h2>
 
               <div>
-                <label className="block text-sm text-gray-400 mb-1">Titel</label>
-                <input type="text" value={content.title} onChange={e => setContent({ ...content, title: e.target.value })} className={inputCls} />
+                <label style={lbl}>Titel</label>
+                <input type="text" value={content.title} onChange={e => setContent({ ...content, title: e.target.value })} style={inp} />
               </div>
-
               <div>
-                <label className="block text-sm text-gray-400 mb-1">Slug</label>
-                <input type="text" value={content.slug} onChange={e => setContent({ ...content, slug: e.target.value })} className={inputCls} />
+                <label style={lbl}>Slug</label>
+                <input type="text" value={content.slug} onChange={e => setContent({ ...content, slug: e.target.value })} style={inp} />
               </div>
-
               <div>
-                <label className="block text-sm text-gray-400 mb-1">
-                  Meta description
-                  <span className={`ml-2 text-xs ${content.metaDescription.length >= 140 && content.metaDescription.length <= 155 ? "text-green-400" : "text-yellow-400"}`}>
-                    {content.metaDescription.length} tekens
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "5px" }}>
+                  <label style={{ ...lbl, marginBottom: 0 }}>Meta description</label>
+                  <span style={{
+                    fontSize: "11px", fontWeight: 500,
+                    color: content.metaDescription.length >= 140 && content.metaDescription.length <= 155 ? "var(--success)" : "var(--warning)",
+                  }}>
+                    {content.metaDescription.length}/155
                   </span>
-                </label>
-                <textarea
-                  value={content.metaDescription}
-                  onChange={e => setContent({ ...content, metaDescription: e.target.value })}
-                  rows={2}
-                  className={inputCls + " resize-none"}
-                />
+                </div>
+                <textarea value={content.metaDescription} onChange={e => setContent({ ...content, metaDescription: e.target.value })} rows={2} style={{ ...inp, resize: "none" }} />
               </div>
-
               <div>
-                <label className="block text-sm text-gray-400 mb-1">Excerpt</label>
-                <textarea value={content.excerpt} onChange={e => setContent({ ...content, excerpt: e.target.value })} rows={2} className={inputCls + " resize-none"} />
+                <label style={lbl}>Excerpt</label>
+                <textarea value={content.excerpt} onChange={e => setContent({ ...content, excerpt: e.target.value })} rows={2} style={{ ...inp, resize: "none" }} />
               </div>
 
-              <div className="flex items-center gap-4 text-xs text-gray-500">
-                <span>~{content.wordCount} woorden</span>
-                <span>·</span>
-                <span>{content.estimatedReadingTime} min leestijd</span>
-                {content.suggestedTags?.length > 0 && (
-                  <>
-                    <span>·</span>
-                    <span>{content.suggestedTags.slice(0, 3).join(", ")}</span>
-                  </>
-                )}
+              {/* Stats */}
+              <div style={{ display: "flex", gap: "16px", padding: "8px 12px", background: "var(--bg-elevated)", borderRadius: "7px" }}>
+                {[
+                  { label: "Woorden", value: content.wordCount },
+                  { label: "Leestijd", value: `${content.estimatedReadingTime} min` },
+                  { label: "Tags", value: content.suggestedTags?.slice(0, 2).join(", ") || "–" },
+                ].map(s => (
+                  <div key={s.label}>
+                    <div style={{ fontSize: "10px", color: "var(--text-dim)", textTransform: "uppercase", letterSpacing: "0.06em" }}>{s.label}</div>
+                    <div style={{ fontSize: "13px", color: "var(--text)", fontWeight: 500 }}>{s.value}</div>
+                  </div>
+                ))}
               </div>
 
+              {/* Content preview */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-sm text-gray-400">Content</label>
-                  <button onClick={() => setShowRawHtml(!showRawHtml)} className="text-xs text-gray-500 hover:text-gray-300 transition-colors">
-                    {showRawHtml ? "Toon preview" : "Toon HTML"}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "5px" }}>
+                  <label style={{ ...lbl, marginBottom: 0 }}>Content</label>
+                  <button onClick={() => setShowRawHtml(!showRawHtml)} style={{
+                    background: "none", border: "1px solid var(--border)", borderRadius: "5px",
+                    padding: "3px 8px", fontSize: "11px", color: "var(--text-muted)",
+                    cursor: "pointer", fontFamily: "inherit",
+                  }}>
+                    {showRawHtml ? "Preview" : "HTML"}
                   </button>
                 </div>
                 {showRawHtml ? (
-                  <textarea
-                    value={content.content}
-                    onChange={e => setContent({ ...content, content: e.target.value })}
-                    rows={16}
-                    className={inputCls + " resize-y font-mono text-xs"}
-                  />
+                  <textarea value={content.content} onChange={e => setContent({ ...content, content: e.target.value })} rows={14}
+                    style={{ ...inp, resize: "vertical", fontFamily: "monospace", fontSize: "12px" }} />
                 ) : (
-                  <div
-                    className="prose prose-invert prose-sm max-w-none p-4 bg-[#1f2937] rounded-lg border border-gray-700 max-h-96 overflow-y-auto text-gray-300 [&_h2]:text-white [&_h3]:text-white [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-medium [&_a]:text-blue-400"
+                  <div style={{
+                    padding: "16px", background: "var(--bg-elevated)", borderRadius: "8px",
+                    border: "1px solid var(--border-subtle)", maxHeight: "320px", overflowY: "auto",
+                    fontSize: "13px", lineHeight: "1.7", color: "var(--text-muted)",
+                  }}
                     dangerouslySetInnerHTML={{ __html: content.content.replace(/<!--[^>]*-->/g, "") }}
                   />
                 )}
               </div>
 
-              <div className="flex gap-3 pt-2">
-                <button
-                  onClick={handleGenerate}
-                  disabled={generating}
-                  className="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm rounded-lg transition-colors"
-                >
-                  Opnieuw genereren
+              {/* Actions */}
+              <div style={{ display: "flex", gap: "8px", paddingTop: "4px" }}>
+                <button onClick={handleGenerate} disabled={generating} style={{
+                  padding: "9px 16px", background: "var(--bg-elevated)", border: "1px solid var(--border)",
+                  borderRadius: "8px", color: "var(--text-muted)", fontSize: "13px", cursor: "pointer", fontFamily: "inherit",
+                }}>
+                  Opnieuw
                 </button>
-                <button
-                  onClick={handlePublish}
-                  disabled={publishing}
-                  className="flex-1 py-2.5 bg-green-600 hover:bg-green-700 disabled:bg-gray-700 text-white font-medium text-sm rounded-lg transition-colors"
-                >
-                  {publishing ? "Publiceren..." : `Publiceer als ${brand.wp.defaultPostStatus} naar WordPress`}
+                <button onClick={handlePublish} disabled={publishing} style={{
+                  flex: 1, padding: "9px 16px",
+                  background: publishing ? "var(--bg-elevated)" : "var(--success)",
+                  border: "none", borderRadius: "8px",
+                  color: publishing ? "var(--text-dim)" : "white",
+                  fontSize: "13.5px", fontWeight: 600,
+                  cursor: publishing ? "not-allowed" : "pointer", fontFamily: "inherit",
+                }}>
+                  {publishing ? "Publiceren..." : `Publiceer als ${brand.wp.defaultPostStatus} →`}
                 </button>
               </div>
 
               {publishResult?.success && (
-                <div className="bg-green-900/30 border border-green-800 rounded-lg p-4">
-                  <p className="text-green-300 text-sm font-medium">Gepubliceerd!</p>
-                  <a href={publishResult.editUrl} target="_blank" rel="noopener" className="text-green-400 hover:text-green-300 text-sm underline">
+                <div style={{ padding: "12px 16px", background: "rgba(62,207,142,0.08)", border: "1px solid rgba(62,207,142,0.2)", borderRadius: "8px" }}>
+                  <p style={{ color: "var(--success)", fontSize: "13.5px", fontWeight: 500, margin: "0 0 4px" }}>Gepubliceerd!</p>
+                  <a href={publishResult.editUrl} target="_blank" rel="noopener" style={{ color: "var(--success)", fontSize: "13px", opacity: 0.8 }}>
                     Bekijk in WordPress →
                   </a>
                 </div>
@@ -291,8 +280,11 @@ export default function GeneratePage() {
           )}
 
           {!content && !generating && !error && (
-            <div className="bg-[#111827] border border-gray-800 rounded-xl p-12 text-center">
-              <p className="text-gray-600">Vul links een briefing in en klik op &quot;Genereer content&quot;</p>
+            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "48px 24px", textAlign: "center" }}>
+              <div style={{ fontSize: "28px", marginBottom: "12px", opacity: 0.3 }}>◎</div>
+              <p style={{ color: "var(--text-dim)", fontSize: "13.5px" }}>
+                Vul links een briefing in en klik op &quot;Genereer content&quot;
+              </p>
             </div>
           )}
         </div>
