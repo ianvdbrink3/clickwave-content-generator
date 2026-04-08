@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Clickwave Content Generator
 
-## Getting Started
+Next.js webapp voor het genereren en publiceren van WordPress content via Claude AI.
 
-First, run the development server:
+## Stack
+
+- **Next.js 16** App Router + TypeScript
+- **Vercel KV** — brand profiles opslaan
+- **Anthropic Claude API** — content genereren + huisstijl detecteren
+- **WordPress REST API** — content als draft publiceren
+
+## Lokaal draaien
 
 ```bash
+npm install
+cp .env.local.example .env.local  # vul je keys in
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ga naar `http://localhost:3000` — je wordt doorgestuurd naar `/login`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variabele | Beschrijving |
+|-----------|-------------|
+| `ANTHROPIC_API_KEY` | Claude API key (`sk-ant-...`) |
+| `KV_REST_API_URL` | Vercel KV URL (automatisch bij Vercel) |
+| `KV_REST_API_TOKEN` | Vercel KV token (automatisch bij Vercel) |
+| `APP_PASSWORD` | Wachtwoord voor de tool (zelf kiezen) |
 
-## Learn More
+## Deployment op Vercel
 
-To learn more about Next.js, take a look at the following resources:
+1. Push naar GitHub
+2. Importeer repo op [vercel.com](https://vercel.com)
+3. Ga naar **Storage → Create Database → KV** en koppel aan project
+4. Voeg toe onder **Settings → Environment Variables**:
+   - `ANTHROPIC_API_KEY`
+   - `APP_PASSWORD`
+5. Redeploy
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Optioneel: custom domein
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Vercel Dashboard → Project → Settings → Domains → voeg `content.clickwave.nl` toe.
+DNS: CNAME `content` → `cname.vercel-dns.com`
 
-## Deploy on Vercel
+## Eerste klant onboarden
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### WordPress voorbereiding (op de klantsite)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. WP Admin → Gebruikers → Nieuw toevoegen
+   - Naam: `Clickwave Bot`, rol: **Editor**
+2. Ga naar het profiel van die gebruiker
+3. Scroll naar **Application Passwords**
+4. Naam: `Content Generator` → klik **Nieuw toevoegen**
+5. **Kopieer het wachtwoord** (wordt maar één keer getoond)
+
+### In de tool
+
+1. **Nieuwe klant** → naam + URL invullen
+2. Klik **Detecteer huisstijl** — wacht 15-30 sec
+3. Controleer/corrigeer de gedetecteerde stijl
+4. Vul WordPress credentials in → **Test connectie**
+5. Voeg 2-3 referentie-URLs toe
+6. Sla op → **Genereer content** → test een artikel
+7. Publiceer als draft → controleer in WP Admin
+
+## Routes
+
+| Route | Functie |
+|-------|---------|
+| `/` | Dashboard — alle klanten |
+| `/brands` | Tabeloverzicht |
+| `/brands/new` | Nieuw brand aanmaken |
+| `/brands/[id]` | Brand bewerken |
+| `/brands/[id]/generate` | Content genereren |
+| `/login` | Inloggen |
+
+## API endpoints
+
+| Endpoint | Methode | Functie |
+|----------|---------|---------|
+| `/api/brands` | GET, POST | Alle brands / nieuw brand |
+| `/api/brands/[id]` | GET, PUT, DELETE | Brand CRUD |
+| `/api/scrape-brand` | POST | Huisstijl detecteren via AI |
+| `/api/generate` | POST | Content genereren via Claude |
+| `/api/publish` | POST | Publiceren naar WordPress |
+| `/api/test-wp` | POST | WP connectie testen |
+| `/api/wp-categories` | POST | WP categorieën ophalen |
+| `/api/auth` | POST | Inloggen |
