@@ -64,7 +64,7 @@ export default function GeneratePage() {
   if (loading) return <p style={{ color: "var(--text-muted)" }}>Laden...</p>;
   if (!brand) return <p style={{ color: "var(--error)" }}>Brand niet gevonden</p>;
 
-  const inp = { width: "100%", padding: "9px 12px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "8px", color: "var(--text)", fontSize: "13.5px", outline: "none", fontFamily: "inherit" } as React.CSSProperties;
+  const inp = { width: "100%", padding: "9px 12px", background: "var(--black-3)", border: "1px solid var(--border)", borderRadius: "8px", color: "var(--text)", fontSize: "13.5px", outline: "none", fontFamily: "inherit" } as React.CSSProperties;
   const lbl = { display: "block", fontSize: "12px", fontWeight: 500, color: "var(--text-muted)", marginBottom: "5px" } as React.CSSProperties;
 
   return (
@@ -82,7 +82,7 @@ export default function GeneratePage() {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", alignItems: "start" }}>
 
         {/* Briefing */}
-        <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
+        <div style={{ background: "linear-gradient(160deg, var(--black-2) 0%, var(--black-1) 100%)", border: "1px solid var(--border)", borderRadius: "12px", padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
           <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text)", margin: 0 }}>Briefing</h2>
 
           {/* Type toggle */}
@@ -93,9 +93,9 @@ export default function GeneratePage() {
                 <button key={t} onClick={() => setType(t)} style={{
                   padding: "7px 16px", borderRadius: "7px", fontSize: "13px", fontWeight: 500,
                   cursor: "pointer", fontFamily: "inherit", transition: "all 0.15s",
-                  background: type === t ? "var(--accent)" : "var(--bg-elevated)",
-                  color: type === t ? "white" : "var(--text-muted)",
-                  border: `1px solid ${type === t ? "var(--accent)" : "var(--border)"}`,
+                  background: type === t ? "var(--gold)" : "var(--black-3)",
+                  color: type === t ? "var(--gold-bright)" : "var(--text-muted)",
+                  border: `1px solid ${type === t ? "var(--gold)" : "var(--border)"}`,
                 }}>
                   {t === "blog" ? "Blogartikel" : "Pagina"}
                 </button>
@@ -152,9 +152,9 @@ export default function GeneratePage() {
 
           <button onClick={handleGenerate} disabled={generating || !topic.trim()} style={{
             padding: "11px 24px",
-            background: generating || !topic.trim() ? "var(--bg-elevated)" : "var(--accent)",
+            background: generating || !topic.trim() ? "var(--black-3)" : "var(--gold)",
             border: "none", borderRadius: "9px",
-            color: generating || !topic.trim() ? "var(--text-dim)" : "white",
+            color: generating || !topic.trim() ? "var(--text-dim)" : "var(--black)",
             fontSize: "14px", fontWeight: 600, cursor: generating || !topic.trim() ? "not-allowed" : "pointer",
             fontFamily: "inherit", transition: "all 0.15s",
           }}>
@@ -171,8 +171,8 @@ export default function GeneratePage() {
           )}
 
           {generating && (
-            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "48px 24px", textAlign: "center" }}>
-              <div style={{ width: "32px", height: "32px", borderRadius: "50%", border: "2px solid var(--accent)", borderTopColor: "transparent", margin: "0 auto 16px", animation: "spin 0.8s linear infinite" }} />
+            <div style={{ background: "linear-gradient(160deg, var(--black-2) 0%, var(--black-1) 100%)", border: "1px solid var(--border)", borderRadius: "12px", padding: "48px 24px", textAlign: "center" }}>
+              <div style={{ width: "32px", height: "32px", borderRadius: "50%", border: "2px solid var(--gold)", borderTopColor: "transparent", margin: "0 auto 16px", animation: "spin 0.8s linear infinite" }} />
               <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: 0 }}>Content wordt gegenereerd...</p>
               <p style={{ color: "var(--text-dim)", fontSize: "12px", margin: "4px 0 0" }}>10–30 seconden</p>
               <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -180,7 +180,7 @@ export default function GeneratePage() {
           )}
 
           {content && !generating && (
-            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "24px", display: "flex", flexDirection: "column", gap: "14px" }}>
+            <div style={{ background: "linear-gradient(160deg, var(--black-2) 0%, var(--black-1) 100%)", border: "1px solid var(--border)", borderRadius: "12px", padding: "24px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text)", margin: 0 }}>Preview</h2>
 
               <div>
@@ -209,7 +209,7 @@ export default function GeneratePage() {
               </div>
 
               {/* Stats */}
-              <div style={{ display: "flex", gap: "16px", padding: "8px 12px", background: "var(--bg-elevated)", borderRadius: "7px" }}>
+              <div style={{ display: "flex", gap: "16px", padding: "8px 12px", background: "var(--black-3)", borderRadius: "7px" }}>
                 {[
                   { label: "Woorden", value: content.wordCount },
                   { label: "Leestijd", value: `${content.estimatedReadingTime} min` },
@@ -239,8 +239,8 @@ export default function GeneratePage() {
                     style={{ ...inp, resize: "vertical", fontFamily: "monospace", fontSize: "12px" }} />
                 ) : (
                   <div style={{
-                    padding: "16px", background: "var(--bg-elevated)", borderRadius: "8px",
-                    border: "1px solid var(--border-subtle)", maxHeight: "320px", overflowY: "auto",
+                    padding: "16px", background: "var(--black-3)", borderRadius: "8px",
+                    border: "1px solid var(--border)", maxHeight: "320px", overflowY: "auto",
                     fontSize: "13px", lineHeight: "1.7", color: "var(--text-muted)",
                   }}
                     dangerouslySetInnerHTML={{ __html: content.content.replace(/<!--[^>]*-->/g, "") }}
@@ -251,14 +251,14 @@ export default function GeneratePage() {
               {/* Actions */}
               <div style={{ display: "flex", gap: "8px", paddingTop: "4px" }}>
                 <button onClick={handleGenerate} disabled={generating} style={{
-                  padding: "9px 16px", background: "var(--bg-elevated)", border: "1px solid var(--border)",
+                  padding: "9px 16px", background: "var(--black-3)", border: "1px solid var(--border)",
                   borderRadius: "8px", color: "var(--text-muted)", fontSize: "13px", cursor: "pointer", fontFamily: "inherit",
                 }}>
                   Opnieuw
                 </button>
                 <button onClick={handlePublish} disabled={publishing} style={{
                   flex: 1, padding: "9px 16px",
-                  background: publishing ? "var(--bg-elevated)" : "var(--success)",
+                  background: publishing ? "var(--black-3)" : "var(--success)",
                   border: "none", borderRadius: "8px",
                   color: publishing ? "var(--text-dim)" : "white",
                   fontSize: "13.5px", fontWeight: 600,
@@ -280,7 +280,7 @@ export default function GeneratePage() {
           )}
 
           {!content && !generating && !error && (
-            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)", borderRadius: "12px", padding: "48px 24px", textAlign: "center" }}>
+            <div style={{ background: "linear-gradient(160deg, var(--black-2) 0%, var(--black-1) 100%)", border: "1px solid var(--border)", borderRadius: "12px", padding: "48px 24px", textAlign: "center" }}>
               <div style={{ fontSize: "28px", marginBottom: "12px", opacity: 0.3 }}>◎</div>
               <p style={{ color: "var(--text-dim)", fontSize: "13.5px" }}>
                 Vul links een briefing in en klik op &quot;Genereer content&quot;

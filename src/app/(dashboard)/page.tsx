@@ -17,42 +17,63 @@ export default function Dashboard() {
       .catch(() => setLoading(false));
   }, []);
 
-  const filtered = brands.filter(
-    b => b.name.toLowerCase().includes(search.toLowerCase()) ||
-         b.websiteUrl.toLowerCase().includes(search.toLowerCase())
+  const filtered = brands.filter(b =>
+    b.name.toLowerCase().includes(search.toLowerCase()) ||
+    b.websiteUrl.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
-    <div>
+    <div style={{ animation: "fadeUp 0.4s ease both" }}>
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: "32px" }}>
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: "40px" }}>
         <div>
-          <h1 style={{ fontSize: "22px", fontWeight: 600, color: "var(--text)", margin: 0, letterSpacing: "-0.02em" }}>
-            Dashboard
-          </h1>
-          <p style={{ color: "var(--text-muted)", fontSize: "13.5px", marginTop: "4px" }}>
+          <div style={{ fontSize: "11px", color: "var(--gold)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "8px" }}>
+            Clickwave — Content Generator
+          </div>
+          <h1 style={{
+            fontFamily: "'DM Serif Display', serif",
+            fontSize: "32px",
+            fontWeight: 400,
+            color: "var(--text)",
+            letterSpacing: "-0.03em",
+            lineHeight: 1.1,
+          }}>
             {loading ? "Laden..." : `${brands.length} klant${brands.length !== 1 ? "en" : ""}`}
-          </p>
+          </h1>
         </div>
         <Link href="/brands/new" style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: "6px",
-          padding: "8px 16px",
-          background: "var(--accent)",
-          color: "white",
-          borderRadius: "8px",
-          fontSize: "13.5px",
-          fontWeight: 500,
+          gap: "8px",
+          padding: "10px 20px",
+          background: "linear-gradient(135deg, var(--gold-dim), var(--gold))",
+          color: "var(--black)",
+          borderRadius: "var(--radius)",
+          fontSize: "13px",
+          fontWeight: 600,
           textDecoration: "none",
-          transition: "opacity 0.15s",
-        }}>
+          letterSpacing: "0.01em",
+          boxShadow: "0 4px 16px rgba(201,168,76,0.2)",
+          transition: "all 0.2s",
+        }}
+        onMouseEnter={e => {
+          e.currentTarget.style.transform = "translateY(-1px)";
+          e.currentTarget.style.boxShadow = "0 8px 24px rgba(201,168,76,0.3)";
+        }}
+        onMouseLeave={e => {
+          e.currentTarget.style.transform = "translateY(0)";
+          e.currentTarget.style.boxShadow = "0 4px 16px rgba(201,168,76,0.2)";
+        }}
+        >
           + Nieuwe klant
         </Link>
       </div>
 
+      {/* Gold divider */}
+      <div style={{ height: "1px", background: "linear-gradient(90deg, var(--gold-line), transparent)", marginBottom: "32px" }} />
+
       {/* Search */}
-      <div style={{ marginBottom: "24px" }}>
+      <div style={{ marginBottom: "32px" }}>
         <input
           type="text"
           placeholder="Zoek klant..."
@@ -61,45 +82,64 @@ export default function Dashboard() {
           style={{
             width: "280px",
             padding: "9px 14px",
-            background: "var(--bg-input)",
+            background: "var(--black-2)",
             border: "1px solid var(--border)",
-            borderRadius: "8px",
+            borderRadius: "var(--radius)",
             color: "var(--text)",
             fontSize: "13.5px",
             outline: "none",
             fontFamily: "inherit",
+            transition: "border-color 0.2s",
           }}
+          onFocus={e => e.target.style.borderColor = "rgba(201,168,76,0.4)"}
+          onBlur={e => e.target.style.borderColor = "var(--border)"}
         />
       </div>
 
-      {/* Content */}
+      {/* Grid */}
       {loading ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px" }}>
           {[1,2,3].map(i => (
-            <div key={i} style={{ height: "160px", background: "var(--bg-card)", borderRadius: "12px", border: "1px solid var(--border-subtle)", opacity: 0.5 }} />
+            <div key={i} style={{
+              height: "180px",
+              background: "linear-gradient(135deg, var(--black-2), var(--black-3))",
+              borderRadius: "var(--radius-lg)",
+              border: "1px solid var(--border-sub)",
+              opacity: 0.4,
+            }} />
           ))}
         </div>
       ) : filtered.length === 0 ? (
         <div style={{
           textAlign: "center",
-          padding: "64px 32px",
-          background: "var(--bg-card)",
-          borderRadius: "16px",
-          border: "1px solid var(--border-subtle)",
+          padding: "80px 40px",
+          background: "var(--black-2)",
+          borderRadius: "var(--radius-xl)",
+          border: "1px solid var(--border)",
         }}>
-          <div style={{ fontSize: "32px", marginBottom: "12px" }}>◈</div>
-          <p style={{ color: "var(--text-muted)", marginBottom: "16px", fontSize: "14px" }}>
-            {search ? "Geen klanten gevonden" : "Nog geen klanten toegevoegd"}
+          <div style={{
+            fontFamily: "'DM Serif Display', serif",
+            fontSize: "48px",
+            color: "var(--gold-dim)",
+            marginBottom: "16px",
+            opacity: 0.4,
+          }}>◈</div>
+          <p style={{ color: "var(--text-muted)", marginBottom: "20px", fontSize: "14px" }}>
+            {search ? "Geen klanten gevonden" : "Voeg je eerste klant toe"}
           </p>
           {!search && (
-            <Link href="/brands/new" style={{ color: "var(--accent)", fontSize: "13.5px", textDecoration: "none" }}>
-              Voeg je eerste klant toe →
+            <Link href="/brands/new" style={{ color: "var(--gold)", fontSize: "13.5px", textDecoration: "none" }}>
+              Begin hier →
             </Link>
           )}
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "16px" }}>
-          {filtered.map(brand => <BrandCard key={brand.id} brand={brand} />)}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "16px" }}>
+          {filtered.map((brand, i) => (
+            <div key={brand.id} style={{ animation: `fadeUp 0.4s ease ${i * 0.05}s both` }}>
+              <BrandCard brand={brand} />
+            </div>
+          ))}
         </div>
       )}
     </div>

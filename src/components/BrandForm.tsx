@@ -13,7 +13,7 @@ const S = {
   input: {
     width: "100%",
     padding: "9px 12px",
-    background: "var(--bg-input)",
+    background: "var(--black-3)",
     border: "1px solid var(--border)",
     borderRadius: "8px",
     color: "var(--text)",
@@ -31,18 +31,20 @@ const S = {
     letterSpacing: "0.01em",
   } as React.CSSProperties,
   section: {
-    background: "var(--bg-card)",
-    border: "1px solid var(--border-subtle)",
+    background: "var(--black-2)",
+    border: "1px solid var(--border)",
     borderRadius: "12px",
     padding: "24px",
   } as React.CSSProperties,
   sectionTitle: {
-    fontSize: "13.5px",
-    fontWeight: 600,
+    fontFamily: "'DM Serif Display', serif",
+    fontSize: "15px",
+    fontWeight: 400,
     color: "var(--text)",
+    letterSpacing: "-0.01em",
     marginBottom: "20px",
     paddingBottom: "12px",
-    borderBottom: "1px solid var(--border-subtle)",
+    borderBottom: "1px solid rgba(201,168,76,0.1)",
     display: "flex",
     alignItems: "center",
     gap: "8px",
@@ -98,8 +100,8 @@ function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: bool
           width: "36px",
           height: "20px",
           borderRadius: "10px",
-          background: value ? "var(--accent)" : "var(--bg-elevated)",
-          border: "1px solid " + (value ? "var(--accent)" : "var(--border)"),
+          background: value ? "var(--gold)" : "var(--black-3)",
+          border: "1px solid " + (value ? "var(--gold)" : "var(--border)"),
           cursor: "pointer",
           position: "relative",
           flexShrink: 0,
@@ -370,7 +372,7 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
 
   const inputStyle = (focused?: boolean) => ({
     ...S.input,
-    borderColor: focused ? "var(--accent)" : "var(--border)",
+    borderColor: focused ? "var(--gold)" : "var(--border)",
   });
 
   const textareaStyle = { ...S.input, resize: "vertical" as const, minHeight: "80px" };
@@ -391,7 +393,7 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
         {mode === "edit" && (
           <button onClick={handleDelete} disabled={deleting} style={{
             ...S.btn,
-            background: "rgba(248, 113, 113, 0.08)",
+            background: "rgba(248,113,113,0.06)",
             borderColor: "rgba(248, 113, 113, 0.2)",
             color: "var(--error)",
           }}>
@@ -401,12 +403,12 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
       </div>
 
       {error && (
-        <div style={{ padding: "12px 16px", background: "rgba(248,113,113,0.08)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: "8px", color: "var(--error)", fontSize: "13.5px", marginBottom: "16px" }}>
+        <div style={{ padding: "12px 16px", background: "rgba(248,113,113,0.06)", border: "1px solid rgba(248,113,113,0.15)", borderRadius: "8px", color: "var(--error)", fontSize: "13.5px", marginBottom: "16px" }}>
           {error}
         </div>
       )}
       {success && (
-        <div style={{ padding: "12px 16px", background: "rgba(62,207,142,0.08)", border: "1px solid rgba(62,207,142,0.2)", borderRadius: "8px", color: "var(--success)", fontSize: "13.5px", marginBottom: "16px" }}>
+        <div style={{ padding: "12px 16px", background: "rgba(62,207,142,0.06)", border: "1px solid rgba(62,207,142,0.2)", borderRadius: "8px", color: "var(--success)", fontSize: "13.5px", marginBottom: "16px" }}>
           {success}
         </div>
       )}
@@ -423,16 +425,16 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
               <input type="url" value={websiteUrl} onChange={e => setWebsiteUrl(e.target.value)} placeholder="https://www.voorbeeld.nl" style={{ ...S.input, flex: 1 }} />
               <button onClick={handleDetect} disabled={detecting || !websiteUrl} style={{
                 ...S.btn,
-                background: detecting || !websiteUrl ? "var(--bg-elevated)" : "var(--accent)",
-                borderColor: detecting || !websiteUrl ? "var(--border)" : "var(--accent)",
-                color: detecting || !websiteUrl ? "var(--text-dim)" : "white",
+                background: detecting || !websiteUrl ? "var(--black-3)" : "var(--gold)",
+                borderColor: detecting || !websiteUrl ? "var(--border)" : "var(--gold)",
+                color: detecting || !websiteUrl ? "var(--text-dim)" : "var(--black)",
                 whiteSpace: "nowrap",
                 cursor: detecting || !websiteUrl ? "not-allowed" : "pointer",
               }}>
                 {detecting ? "Analyseren..." : "Detecteer stijl"}
               </button>
             </div>
-            {detecting && <p style={{ fontSize: "12px", color: "var(--accent)", marginTop: "6px" }}>AI analyseert website, blogposts, pagina's en schrijfstijl... 20-40 sec</p>}
+            {detecting && <p style={{ fontSize: "12px", color: "var(--gold)", marginTop: "6px" }}>AI analyseert website, blogposts, pagina's en schrijfstijl... 20-40 sec</p>}
           </Field>
         </Section>
 
@@ -452,7 +454,7 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <button onClick={handleTestWp} disabled={testingWp || !wpUsername || !wpPassword} style={{
               ...S.btn,
-              background: "var(--bg-elevated)",
+              background: "var(--black-3)",
               color: "var(--text-muted)",
               cursor: testingWp || !wpUsername || !wpPassword ? "not-allowed" : "pointer",
               opacity: testingWp || !wpUsername || !wpPassword ? 0.5 : 1,
@@ -505,7 +507,7 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
                 <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                   <div style={{ position: "relative", width: "36px", height: "36px", flexShrink: 0 }}>
                     <input type="color" value={value || "#000000"} onChange={e => set(e.target.value)}
-                      style={{ width: "36px", height: "36px", padding: "2px", border: "1px solid var(--border)", borderRadius: "6px", cursor: "pointer", background: "var(--bg-input)" }} />
+                      style={{ width: "36px", height: "36px", padding: "2px", border: "1px solid var(--border)", borderRadius: "6px", cursor: "pointer", background: "var(--black-3)" }} />
                   </div>
                   <input type="text" value={value} onChange={e => set(e.target.value)} placeholder="#000000" style={{ ...S.input, flex: 1 }} />
                 </div>
@@ -553,19 +555,19 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
           <Field label="Toonkenmerken" hint="Typ en druk Enter of komma">
             <div style={{
               minHeight: "40px", padding: "6px 10px",
-              background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "8px",
+              background: "var(--black-3)", border: "1px solid var(--border)", borderRadius: "8px",
               display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center",
             }}>
               {kenmerken.map(k => (
                 <span key={k} style={{
                   display: "flex", alignItems: "center", gap: "4px",
                   padding: "2px 10px 2px 10px", borderRadius: "20px",
-                  background: "rgba(92,110,248,0.12)", border: "1px solid rgba(92,110,248,0.25)",
-                  color: "var(--accent)", fontSize: "12px",
+                  background: "rgba(201,168,76,0.1)", border: "1px solid rgba(92,110,248,0.25)",
+                  color: "var(--gold)", fontSize: "12px",
                 }}>
                   {k}
                   <button type="button" onClick={() => setKenmerken(prev => prev.filter(x => x !== k))}
-                    style={{ background: "none", border: "none", color: "var(--accent)", cursor: "pointer", padding: "0 0 0 2px", fontSize: "14px", lineHeight: 1 }}>×</button>
+                    style={{ background: "none", border: "none", color: "var(--gold)", cursor: "pointer", padding: "0 0 0 2px", fontSize: "14px", lineHeight: 1 }}>×</button>
                 </span>
               ))}
               <input type="text" value={kenmerkenInput} onChange={e => setKenmerkenInput(e.target.value)} onKeyDown={handleKenmerkKeyDown}
@@ -645,7 +647,7 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
               placeholder="https://www.voorbeeld.nl/blog/artikel-naam/" style={{ ...S.input, flex: 1 }} />
             <button onClick={handleFetchRef} disabled={fetchingRef || !refUrlInput.trim()} style={{
               ...S.btn,
-              background: "var(--bg-elevated)",
+              background: "var(--black-3)",
               color: "var(--text-muted)",
               cursor: fetchingRef || !refUrlInput.trim() ? "not-allowed" : "pointer",
               opacity: fetchingRef || !refUrlInput.trim() ? 0.5 : 1,
@@ -660,8 +662,8 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
                 <div key={i} style={{
                   display: "flex", alignItems: "flex-start", gap: "12px",
                   padding: "12px 14px",
-                  background: "var(--bg-elevated)", borderRadius: "8px",
-                  border: "1px solid var(--border-subtle)",
+                  background: "var(--black-3)", borderRadius: "8px",
+                  border: "1px solid var(--border)",
                 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{ fontSize: "13px", fontWeight: 500, color: "var(--text)", margin: "0 0 2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -685,10 +687,10 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
           <button onClick={handleSave} disabled={saving} style={{
             width: "100%",
             padding: "12px 24px",
-            background: saving ? "var(--bg-elevated)" : "var(--accent)",
+            background: saving ? "var(--black-3)" : "var(--gold)",
             border: "none",
             borderRadius: "10px",
-            color: saving ? "var(--text-dim)" : "white",
+            color: saving ? "var(--text-dim)" : "var(--black)",
             fontSize: "14px",
             fontWeight: 600,
             cursor: saving ? "not-allowed" : "pointer",

@@ -21,11 +21,11 @@ export default function BrandsPage() {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "28px" }}>
         <div>
-          <h1 style={{ fontSize: "22px", fontWeight: 600, color: "var(--text)", margin: 0, letterSpacing: "-0.02em" }}>Klanten</h1>
+          <h1 style={{ fontFamily: "'DM Serif Display', serif", fontSize: "28px", fontWeight: 400, color: "var(--text)", margin: 0, letterSpacing: "-0.02em" }}>Klanten</h1>
           <p style={{ color: "var(--text-muted)", fontSize: "13.5px", marginTop: "4px" }}>{brands.length} brand profile{brands.length !== 1 ? "s" : ""}</p>
         </div>
         <Link href="/brands/new" style={{
-          padding: "8px 16px", background: "var(--accent)", color: "white",
+          padding: "8px 16px", background: "var(--gold)", color: "var(--black)",
           borderRadius: "8px", fontSize: "13.5px", fontWeight: 500, textDecoration: "none",
         }}>
           + Nieuwe klant
@@ -33,15 +33,15 @@ export default function BrandsPage() {
       </div>
 
       {brands.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "64px", background: "var(--bg-card)", borderRadius: "12px", border: "1px solid var(--border-subtle)" }}>
+        <div style={{ textAlign: "center", padding: "64px", background: "var(--black-2)", borderRadius: "12px", border: "1px solid var(--border)" }}>
           <p style={{ color: "var(--text-muted)", marginBottom: "12px" }}>Nog geen klanten</p>
-          <Link href="/brands/new" style={{ color: "var(--accent)", fontSize: "13.5px", textDecoration: "none" }}>Voeg je eerste klant toe →</Link>
+          <Link href="/brands/new" style={{ color: "var(--gold)", fontSize: "13.5px", textDecoration: "none" }}>Voeg je eerste klant toe →</Link>
         </div>
       ) : (
-        <div style={{ background: "var(--bg-card)", borderRadius: "12px", border: "1px solid var(--border-subtle)", overflow: "hidden" }}>
+        <div style={{ background: "var(--black-2)", borderRadius: "12px", border: "1px solid var(--border)", overflow: "hidden" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13.5px" }}>
             <thead>
-              <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+              <tr style={{ borderBottom: "1px solid var(--border)" }}>
                 {["Naam", "Website", "WordPress", "Referenties", "Bijgewerkt", ""].map((h, i) => (
                   <th key={i} style={{
                     textAlign: i === 5 ? "right" : "left",
@@ -58,10 +58,10 @@ export default function BrandsPage() {
             <tbody>
               {brands.map((brand, idx) => (
                 <tr key={brand.id} style={{
-                  borderBottom: idx < brands.length - 1 ? "1px solid var(--border-subtle)" : "none",
+                  borderBottom: idx < brands.length - 1 ? "1px solid var(--border)" : "none",
                   transition: "background 0.1s",
                 }}
-                onMouseEnter={e => (e.currentTarget.style.background = "var(--bg-elevated)")}
+                onMouseEnter={e => (e.currentTarget.style.background = "var(--black-3)")}
                 onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
                 >
                   <td style={{ padding: "12px 16px" }}>
@@ -87,7 +87,7 @@ export default function BrandsPage() {
                     {new Date(brand.updatedAt).toLocaleDateString("nl-NL")}
                   </td>
                   <td style={{ padding: "12px 16px", textAlign: "right" }}>
-                    <Link href={`/brands/${brand.id}/generate`} style={{ color: "var(--accent)", fontSize: "12.5px", textDecoration: "none", marginRight: "16px" }}>
+                    <Link href={`/brands/${brand.id}/generate`} style={{ color: "var(--gold)", fontSize: "12.5px", textDecoration: "none", marginRight: "16px" }}>
                       Genereer
                     </Link>
                     <Link href={`/brands/${brand.id}`} style={{ color: "var(--text-muted)", fontSize: "12.5px", textDecoration: "none" }}>
