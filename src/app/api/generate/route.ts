@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getBrand } from "@/lib/brand-store";
 import { generateContent } from "@/lib/claude";
-import { generateFromStyleProfile } from "@/lib/style-profiler";
+import { generateFromStyleProfile, validateGeneratedContent } from "@/lib/style-profiler";
 import { getStyleProfile } from "@/lib/style-profile-store";
 import { saveContent } from "@/lib/content-store";
 import { ContentBriefing, SavedContent } from "@/lib/types";
@@ -27,12 +27,17 @@ export async function POST(req: NextRequest) {
     }
 
     let content;
+    let validationResult = null;
+
     if (styleProfileId) {
       const profile = await getStyleProfile(briefing.brandId, styleProfileId);
       if (!profile) {
         return NextResponse.json({ error: "Stijlprofiel niet gevonden" }, { status: 404 });
       }
       content = await generateFromStyleProfile(profile, briefing as ContentBriefing, brand);
+
+      // Run post-generation validation
+      validationResult = validateGeneratedContent(content, profile, briefing as ContentBriefing);
     } else {
       content = await generateContent(brand, briefing as ContentBriefing);
     }
@@ -46,9 +51,15 @@ export async function POST(req: NextRequest) {
     };
     await saveContent(saved);
 
-    return NextResponse.json({ ...content, _savedId: saved.id, _usedStyleProfile: styleProfileId ?? null });
-  } catch (error: any) {
+    return NextResponse.json({
+      ...content,
+      _savedId: saved.id,
+      _usedStyleProfile: styleProfileId ?? null,
+      _validation: validationResult,
+    });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Onbekende fout";
     console.error("Generate error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
