@@ -3,10 +3,14 @@ import { anthropic } from "@ai-sdk/anthropic";
 import {
   BrandProfile,
   ContentBriefing,
+  ContentType,
+  ContentValidationResult,
   GeneratedContent,
+  ReferenceSnippets,
   StyleProfile,
   StyleProfileData,
   VisualStyleProfile,
+  contentTypeToTemplateKey,
 } from "./types";
 
 const LENGTH_MAP: Record<string, string> = {
@@ -22,7 +26,10 @@ const EMPTY_TEMPLATE = {
   section_order: [],
   preferred_blocks: [],
   cta_behavior: "",
+  cta_allowed: true,
   faq_behavior: "",
+  faq_allowed: false,
+  schema_allowed: false,
   ending_behavior: "",
   notes: [],
 };
@@ -75,179 +82,7 @@ const DEFAULT_VISUAL: VisualStyleProfile = {
   visual_identity: "professional",
 };
 
-const PROFILE_JSON_SCHEMA = `{
-  "customer_profile_meta": {
-    "profile_version": "2.0",
-    "mode": "BUILD_STYLE_PROFILE",
-    "site_url": "",
-    "site_type": "",
-    "analysis_confidence": "high|medium|low",
-    "notes": []
-  },
-  "site_wide_style_rules": {
-    "tone_of_voice": {
-      "style": "",
-      "sentence_length": "",
-      "formality": "",
-      "cta_tone": "",
-      "emotional_tone": "",
-      "editorial_vs_commercial": "",
-      "brand_positioning": ""
-    },
-    "content_rhythm": {
-      "intro_length": "",
-      "paragraph_density": "",
-      "heading_density": "",
-      "faq_usage": "",
-      "internal_linking_style": ""
-    },
-    "layout_behavior": {
-      "overall_style": "",
-      "cta_position_tendency": "",
-      "ending_tendency": "",
-      "trust_section_tendency": ""
-    }
-  },
-  "page_type_templates": {
-    "blog_post": {
-      "exists": false, "content_mode": "editorial",
-      "section_order": [], "heading_pattern": "",
-      "intro_behavior": "", "section_length": "medium",
-      "image_behavior": "low", "preferred_blocks": [],
-      "cta_behavior": "", "faq_behavior": "",
-      "schema_behavior": "", "ending_behavior": "",
-      "internal_link_behavior": "",
-      "forbidden_behaviors": [], "notes": []
-    },
-    "service_page": {
-      "exists": false, "content_mode": "commercial",
-      "section_order": [], "heading_pattern": "",
-      "intro_behavior": "", "section_length": "medium",
-      "image_behavior": "medium", "preferred_blocks": [],
-      "cta_behavior": "", "faq_behavior": "",
-      "schema_behavior": "", "ending_behavior": "",
-      "internal_link_behavior": "",
-      "forbidden_behaviors": [], "notes": []
-    },
-    "location_page": {
-      "exists": false, "content_mode": "hybrid",
-      "section_order": [], "heading_pattern": "",
-      "intro_behavior": "", "section_length": "medium",
-      "image_behavior": "low", "preferred_blocks": [],
-      "cta_behavior": "", "faq_behavior": "",
-      "schema_behavior": "", "ending_behavior": "",
-      "internal_link_behavior": "",
-      "forbidden_behaviors": [], "notes": []
-    },
-    "landing_page": {
-      "exists": false, "content_mode": "commercial",
-      "section_order": [], "heading_pattern": "",
-      "intro_behavior": "", "section_length": "short",
-      "image_behavior": "medium", "preferred_blocks": [],
-      "cta_behavior": "", "faq_behavior": "",
-      "schema_behavior": "", "ending_behavior": "",
-      "internal_link_behavior": "",
-      "forbidden_behaviors": [], "notes": []
-    },
-    "informational_page": {
-      "exists": false, "content_mode": "editorial",
-      "section_order": [], "heading_pattern": "",
-      "intro_behavior": "", "section_length": "medium",
-      "image_behavior": "low", "preferred_blocks": [],
-      "cta_behavior": "", "faq_behavior": "",
-      "schema_behavior": "", "ending_behavior": "",
-      "internal_link_behavior": "",
-      "forbidden_behaviors": [], "notes": []
-    }
-  },
-  "reusable_section_patterns": {
-    "hero_pattern": null, "intro_pattern": null,
-    "benefits_pattern": null, "process_pattern": null,
-    "faq_pattern": null, "cta_pattern": null,
-    "trust_pattern": null, "blog_ending_pattern": null,
-    "related_content_pattern": null
-  },
-  "wordpress_implementation_rules": {
-    "uses_gutenberg": true,
-    "allowed_block_types": [],
-    "common_block_nesting_patterns": [],
-    "allowed_css_classes": [],
-    "allowed_wrapper_patterns": [],
-    "forbid_new_classes": true,
-    "forbid_inline_styles": true,
-    "allowed_custom_blocks": []
-  },
-  "visual_style_profile": {
-    "colors": {
-      "page_background": "",
-      "section_background_light": "",
-      "section_background_dark": "",
-      "primary_text": "",
-      "secondary_text": "",
-      "text_on_dark": "",
-      "primary_button_bg": "",
-      "primary_button_text": "",
-      "secondary_button_style": "",
-      "accent": "",
-      "link_color": "",
-      "border_color": ""
-    },
-    "typography": {
-      "heading_font_style": "",
-      "body_font_style": "",
-      "heading_weight": "",
-      "body_weight": "",
-      "size_scale": "",
-      "line_height": "",
-      "heading_letter_spacing": ""
-    },
-    "layout": {
-      "container_max_width": "",
-      "content_max_width": "",
-      "section_spacing": "",
-      "vertical_rhythm": "",
-      "content_padding": ""
-    },
-    "buttons": {
-      "border_radius": "",
-      "padding_style": "",
-      "primary_style": "",
-      "secondary_style": "",
-      "text_transform": ""
-    },
-    "sections": {
-      "hero_style": "",
-      "cta_section_style": "",
-      "alternating_backgrounds": false,
-      "card_style": "",
-      "separator_style": ""
-    },
-    "visual_identity": ""
-  },
-  "seo_content_rules": {
-    "blog_style": "",
-    "service_page_style": "",
-    "location_page_style": "",
-    "internal_linking_style": "",
-    "keyword_usage_tendency": "",
-    "search_intent_alignment_style": ""
-  },
-  "forbidden_patterns": [],
-  "generation_guardrails": {
-    "must_match_existing_structure": true,
-    "must_match_page_type_template": true,
-    "must_use_allowed_blocks_only": true,
-    "must_use_allowed_classes_only": true,
-    "must_not_invent_layouts": true,
-    "must_apply_visual_style_in_preview": true
-  },
-  "profile_quality_notes": {
-    "strong_signals": [],
-    "weak_signals": [],
-    "missing_inputs": [],
-    "recommended_manual_review_points": []
-  }
-}`;
+// ─── BUILD ────────────────────────────────────────────────────────────────────
 
 export async function buildStyleProfileData(
   websiteContent: string,
@@ -264,6 +99,8 @@ CRITICAL RULES:
 4. Only use classes and blocks you actually observe in the HTML — never hallucinate
 5. For colors: extract from CSS variables, inline styles, class names, or infer from patterns
 6. Forbidden patterns = what this site never does (e.g., no FAQ on blogs, no inline styles)
+7. Extract REFERENCE SNIPPETS: real example text from the HTML for intro style, heading style, CTA style, endings
+8. Extract FORBIDDEN PATTERNS: specific words/phrases/structural patterns that never appear
 
 PAGE TYPE DETECTION:
 - blog_post: editorial tone, reading time, author, short CTAs, no hard sales
@@ -282,9 +119,68 @@ VISUAL EXTRACTION GUIDE:
 - visual_identity: overall feel (minimal/bold/editorial/luxury/technical/soft/professional)
 - If exact values cannot be determined, use best inference and mark confidence accordingly
 
+REFERENCE SNIPPETS GUIDE:
+- intro_examples: copy the first 1-2 sentences of actual intros from the HTML (max 3 examples)
+- heading_examples: actual H2/H3 text from the site (max 5)
+- section_examples: a short real paragraph from the body (max 2, keep under 100 words each)
+- ending_examples: the last paragraph or CTA text from pages (max 2)
+- cta_examples: actual button/link text and surrounding sentence (max 3)
+- meta_examples: meta description text if visible in HTML (max 2)
+- brand_voice_examples: the single most representative sentence from the site
+
+FORBIDDEN PATTERNS GUIDE — extract what this site NEVER does:
+- forbidden_words: individual words that never appear
+- forbidden_phrases: multi-word phrases never used
+- forbidden_sections: structural sections never present (e.g., "no pricing table", "no testimonial carousel")
+- forbidden_layout_patterns: layout choices never observed
+- forbidden_schema_usage: schema types not used
+- forbidden_cta_patterns: CTA styles not used
+- forbidden_generic_marketing_phrases: generic phrases absent from this site
+- forbidden_claim_types: claim types not made (e.g., "no delivery time guarantees")
+
 OUTPUT: Return ONLY a valid JSON object. No markdown, no explanation, no backticks.
 
-${PROFILE_JSON_SCHEMA}`;
+{
+  "customer_profile_meta": { "profile_version": "3.0", "mode": "BUILD_STYLE_PROFILE", "site_url": "", "site_type": "", "analysis_confidence": "high|medium|low", "notes": [] },
+  "site_wide_style_rules": {
+    "tone_of_voice": { "style": "", "sentence_length": "", "formality": "", "cta_tone": "", "emotional_tone": "", "editorial_vs_commercial": "", "brand_positioning": "" },
+    "content_rhythm": { "intro_length": "", "paragraph_density": "", "heading_density": "", "faq_usage": "", "internal_linking_style": "" },
+    "layout_behavior": { "overall_style": "", "cta_position_tendency": "", "ending_tendency": "", "trust_section_tendency": "" }
+  },
+  "page_type_templates": {
+    "blog_post": { "exists": false, "content_mode": "editorial", "section_order": [], "heading_pattern": "", "intro_behavior": "", "intro_max_paragraphs": 2, "section_length": "medium", "section_length_behavior": "", "image_behavior": "low", "preferred_blocks": [], "cta_behavior": "", "cta_allowed": true, "faq_behavior": "", "faq_allowed": false, "schema_behavior": "", "schema_allowed": false, "ending_behavior": "", "internal_link_behavior": "", "forbidden_behaviors": [], "notes": [] },
+    "service_page": { "exists": false, "content_mode": "commercial", "section_order": [], "heading_pattern": "", "intro_behavior": "", "intro_max_paragraphs": 2, "section_length": "medium", "section_length_behavior": "", "image_behavior": "medium", "preferred_blocks": [], "cta_behavior": "", "cta_allowed": true, "faq_behavior": "", "faq_allowed": true, "schema_behavior": "", "schema_allowed": true, "ending_behavior": "", "internal_link_behavior": "", "forbidden_behaviors": [], "notes": [] },
+    "location_page": { "exists": false, "content_mode": "hybrid", "section_order": [], "heading_pattern": "", "intro_behavior": "", "intro_max_paragraphs": 2, "section_length": "medium", "section_length_behavior": "", "image_behavior": "low", "preferred_blocks": [], "cta_behavior": "", "cta_allowed": true, "faq_behavior": "", "faq_allowed": true, "schema_behavior": "LocalBusiness", "schema_allowed": true, "ending_behavior": "", "internal_link_behavior": "", "forbidden_behaviors": [], "notes": [] },
+    "landing_page": { "exists": false, "content_mode": "commercial", "section_order": [], "heading_pattern": "", "intro_behavior": "", "intro_max_paragraphs": 1, "section_length": "short", "section_length_behavior": "", "image_behavior": "medium", "preferred_blocks": [], "cta_behavior": "", "cta_allowed": true, "faq_behavior": "", "faq_allowed": false, "schema_behavior": "", "schema_allowed": false, "ending_behavior": "", "internal_link_behavior": "", "forbidden_behaviors": [], "notes": [] },
+    "informational_page": { "exists": false, "content_mode": "editorial", "section_order": [], "heading_pattern": "", "intro_behavior": "", "intro_max_paragraphs": 2, "section_length": "medium", "section_length_behavior": "", "image_behavior": "low", "preferred_blocks": [], "cta_behavior": "", "cta_allowed": false, "faq_behavior": "", "faq_allowed": true, "schema_behavior": "FAQPage", "schema_allowed": true, "ending_behavior": "", "internal_link_behavior": "", "forbidden_behaviors": [], "notes": [] }
+  },
+  "reusable_section_patterns": { "hero_pattern": null, "intro_pattern": null, "benefits_pattern": null, "process_pattern": null, "faq_pattern": null, "cta_pattern": null, "trust_pattern": null, "blog_ending_pattern": null, "related_content_pattern": null },
+  "reference_snippets": {
+    "intro_examples": [], "heading_examples": [], "section_examples": [],
+    "ending_examples": [], "cta_examples": [], "meta_examples": [],
+    "brand_voice_examples": [],
+    "by_page_type": {}
+  },
+  "forbidden_patterns_structured": {
+    "forbidden_words": [], "forbidden_phrases": [], "forbidden_sections": [],
+    "forbidden_layout_patterns": [], "forbidden_schema_usage": [],
+    "forbidden_cta_patterns": [], "forbidden_generic_marketing_phrases": [],
+    "forbidden_claim_types": []
+  },
+  "wordpress_implementation_rules": { "uses_gutenberg": true, "allowed_block_types": [], "common_block_nesting_patterns": [], "allowed_css_classes": [], "allowed_wrapper_patterns": [], "forbid_new_classes": true, "forbid_inline_styles": true, "allowed_custom_blocks": [] },
+  "visual_style_profile": {
+    "colors": { "page_background": "", "section_background_light": "", "section_background_dark": "", "primary_text": "", "secondary_text": "", "text_on_dark": "", "primary_button_bg": "", "primary_button_text": "", "secondary_button_style": "", "accent": "", "link_color": "", "border_color": "" },
+    "typography": { "heading_font_style": "", "body_font_style": "", "heading_weight": "", "body_weight": "", "size_scale": "", "line_height": "", "heading_letter_spacing": "" },
+    "layout": { "container_max_width": "", "content_max_width": "", "section_spacing": "", "vertical_rhythm": "", "content_padding": "" },
+    "buttons": { "border_radius": "", "padding_style": "", "primary_style": "", "secondary_style": "", "text_transform": "" },
+    "sections": { "hero_style": "", "cta_section_style": "", "alternating_backgrounds": false, "card_style": "", "separator_style": "" },
+    "visual_identity": ""
+  },
+  "seo_content_rules": { "blog_style": "", "service_page_style": "", "location_page_style": "", "internal_linking_style": "", "keyword_usage_tendency": "", "search_intent_alignment_style": "" },
+  "forbidden_patterns": [],
+  "generation_guardrails": { "must_match_existing_structure": true, "must_match_page_type_template": true, "must_use_allowed_blocks_only": true, "must_use_allowed_classes_only": true, "must_not_invent_layouts": true, "must_apply_visual_style_in_preview": true },
+  "profile_quality_notes": { "strong_signals": [], "weak_signals": [], "missing_inputs": [], "recommended_manual_review_points": [] }
+}`;
 
   const userPrompt = `Website URL: ${brand.websiteUrl}\nBusiness: ${brand.name}\nBrand primary color: ${brand.style.primaryColor}\n\nWEBSITE CONTENT TO ANALYZE:\n${websiteContent.slice(0, 40000)}`;
 
@@ -292,7 +188,7 @@ ${PROFILE_JSON_SCHEMA}`;
     model: anthropic("claude-sonnet-4-5"),
     system: systemPrompt,
     prompt: userPrompt,
-    maxTokens: 7000,
+    maxTokens: 8000,
   });
 
   const clean = text.replace(/^```(?:json)?\n?|\n?```$/g, "").trim();
@@ -308,38 +204,38 @@ ${PROFILE_JSON_SCHEMA}`;
   }
   parsed.page_type_templates = templates as StyleProfileData["page_type_templates"];
 
+  // Ensure reference_snippets exists
+  if (!parsed.reference_snippets) {
+    parsed.reference_snippets = {
+      intro_examples: [], heading_examples: [], section_examples: [],
+      ending_examples: [], cta_examples: [], meta_examples: [],
+      brand_voice_examples: [], by_page_type: {},
+    };
+  }
+
+  // Ensure forbidden_patterns_structured exists
+  if (!parsed.forbidden_patterns_structured) {
+    parsed.forbidden_patterns_structured = {
+      forbidden_words: [], forbidden_phrases: [], forbidden_sections: [],
+      forbidden_layout_patterns: [], forbidden_schema_usage: [],
+      forbidden_cta_patterns: [], forbidden_generic_marketing_phrases: [],
+      forbidden_claim_types: [],
+    };
+  }
+
   // Fall back to defaults for missing visual profile keys
   if (!parsed.visual_style_profile) {
     parsed.visual_style_profile = DEFAULT_VISUAL;
   } else {
-    // Ensure all color keys exist
-    parsed.visual_style_profile.colors = {
-      ...DEFAULT_VISUAL.colors,
-      ...parsed.visual_style_profile.colors,
-    };
-    parsed.visual_style_profile.typography = {
-      ...DEFAULT_VISUAL.typography,
-      ...parsed.visual_style_profile.typography,
-    };
-    parsed.visual_style_profile.layout = {
-      ...DEFAULT_VISUAL.layout,
-      ...parsed.visual_style_profile.layout,
-    };
-    parsed.visual_style_profile.buttons = {
-      ...DEFAULT_VISUAL.buttons,
-      ...parsed.visual_style_profile.buttons,
-    };
-    parsed.visual_style_profile.sections = {
-      ...DEFAULT_VISUAL.sections,
-      ...parsed.visual_style_profile.sections,
-    };
+    parsed.visual_style_profile.colors = { ...DEFAULT_VISUAL.colors, ...parsed.visual_style_profile.colors };
+    parsed.visual_style_profile.typography = { ...DEFAULT_VISUAL.typography, ...parsed.visual_style_profile.typography };
+    parsed.visual_style_profile.layout = { ...DEFAULT_VISUAL.layout, ...parsed.visual_style_profile.layout };
+    parsed.visual_style_profile.buttons = { ...DEFAULT_VISUAL.buttons, ...parsed.visual_style_profile.buttons };
+    parsed.visual_style_profile.sections = { ...DEFAULT_VISUAL.sections, ...parsed.visual_style_profile.sections };
   }
 
   // Always overlay known brand color as primary button bg if not explicitly set
-  if (
-    !parsed.visual_style_profile.colors.primary_button_bg ||
-    parsed.visual_style_profile.colors.primary_button_bg === ""
-  ) {
+  if (!parsed.visual_style_profile.colors.primary_button_bg) {
     parsed.visual_style_profile.colors.primary_button_bg = brand.style.primaryColor;
     parsed.visual_style_profile.colors.accent = brand.style.primaryColor;
     parsed.visual_style_profile.colors.link_color = brand.style.primaryColor;
@@ -348,24 +244,21 @@ ${PROFILE_JSON_SCHEMA}`;
   return parsed;
 }
 
+// ─── GENERATE ─────────────────────────────────────────────────────────────────
+
 export async function generateFromStyleProfile(
   profile: StyleProfile,
   briefing: ContentBriefing,
   brand: BrandProfile
 ): Promise<GeneratedContent> {
-  const pageTypeMap: Record<string, string> = {
-    blog: "blog_post",
-    page: "service_page",
-    landing: "landing_page",
-    faq: "informational_page",
-    product: "service_page",
-  };
-  const templateKey = pageTypeMap[briefing.type] ?? "informational_page";
+  const templateKey = contentTypeToTemplateKey(briefing.type);
   const template = profile.data.page_type_templates[templateKey] ?? EMPTY_TEMPLATE;
   const rules = profile.data.wordpress_implementation_rules;
   const tone = profile.data.site_wide_style_rules.tone_of_voice;
   const rhythm = profile.data.site_wide_style_rules.content_rhythm;
   const visual = profile.data.visual_style_profile ?? DEFAULT_VISUAL;
+  const snippets = profile.data.reference_snippets;
+  const forbidden = profile.data.forbidden_patterns_structured;
 
   const forbiddenWords = brand.tone.verbodenWoorden?.length
     ? `- Forbidden words: ${brand.tone.verbodenWoorden.join(", ")}`
@@ -378,6 +271,71 @@ export async function generateFromStyleProfile(
     brand.language === "en" ? "English" :
     brand.language === "de" ? "German" :
     brand.language === "fr" ? "French" : "Dutch";
+
+  // Build reference snippet section
+  const snippetLines: string[] = [];
+  if (snippets) {
+    const pageSnippets = snippets.by_page_type?.[templateKey];
+    const introExamples = pageSnippets?.intro_examples?.length
+      ? pageSnippets.intro_examples
+      : snippets.intro_examples;
+    const headingExamples = pageSnippets?.heading_examples?.length
+      ? pageSnippets.heading_examples
+      : snippets.heading_examples;
+    const ctaExamples = pageSnippets?.cta_examples?.length
+      ? pageSnippets.cta_examples
+      : snippets.cta_examples;
+
+    if (introExamples?.length) {
+      snippetLines.push(`REFERENCE INTRO STYLE (match rhythm, NOT copy literally):`);
+      introExamples.slice(0, 2).forEach((s, i) => snippetLines.push(`  Example ${i + 1}: "${s}"`));
+    }
+    if (headingExamples?.length) {
+      snippetLines.push(`REFERENCE HEADING STYLE:`);
+      headingExamples.slice(0, 4).forEach((s) => snippetLines.push(`  - "${s}"`));
+    }
+    if (snippets.section_examples?.length) {
+      snippetLines.push(`REFERENCE BODY SECTION STYLE (match density and sentence length):`);
+      snippets.section_examples.slice(0, 1).forEach((s) => snippetLines.push(`  "${s.slice(0, 200)}..."`));
+    }
+    if (ctaExamples?.length) {
+      snippetLines.push(`REFERENCE CTA STYLE:`);
+      ctaExamples.slice(0, 2).forEach((s) => snippetLines.push(`  - "${s}"`));
+    }
+    if (snippets.brand_voice_examples?.length) {
+      snippetLines.push(`BRAND VOICE EXAMPLE: "${snippets.brand_voice_examples[0]}"`);
+    }
+  }
+
+  // Build forbidden patterns section
+  const forbiddenLines: string[] = [];
+  if (forbidden) {
+    if (forbidden.forbidden_generic_marketing_phrases?.length) {
+      forbiddenLines.push(`NEVER use these generic phrases: ${forbidden.forbidden_generic_marketing_phrases.slice(0, 6).join(", ")}`);
+    }
+    if (forbidden.forbidden_words?.length) {
+      forbiddenLines.push(`NEVER use these words: ${forbidden.forbidden_words.slice(0, 10).join(", ")}`);
+    }
+    if (forbidden.forbidden_phrases?.length) {
+      forbiddenLines.push(`NEVER use these phrases: ${forbidden.forbidden_phrases.slice(0, 6).join(", ")}`);
+    }
+    if (forbidden.forbidden_claim_types?.length) {
+      forbiddenLines.push(`NEVER make these claim types: ${forbidden.forbidden_claim_types.join(", ")}`);
+    }
+    if (template.faq_allowed === false) {
+      forbiddenLines.push(`NEVER include a FAQ section — this page type does not use them`);
+    }
+    if (template.schema_allowed === false) {
+      forbiddenLines.push(`NEVER add schema markup — not used for this page type`);
+    }
+    if (template.cta_allowed === false) {
+      forbiddenLines.push(`NEVER add a CTA — this page type does not include them`);
+    }
+  }
+  // Always include site-level forbidden patterns
+  if (profile.data.forbidden_patterns?.length) {
+    forbiddenLines.push(`Site-wide forbidden patterns: ${profile.data.forbidden_patterns.slice(0, 8).join(", ")}`);
+  }
 
   const systemLines = [
     `You are a WordPress content generator. Generate content INDISTINGUISHABLE from the client's existing website.`,
@@ -397,22 +355,30 @@ export async function generateFromStyleProfile(
     ``,
     `CONTENT RHYTHM:`,
     `- Intro: ${rhythm.intro_length}`,
+    `- Max intro paragraphs: ${template.intro_max_paragraphs ?? 2}`,
     `- Paragraph density: ${rhythm.paragraph_density}`,
     `- Heading density: ${rhythm.heading_density}`,
     `- FAQ usage: ${rhythm.faq_usage}`,
     ``,
     `PAGE TYPE: ${templateKey}`,
     `Content mode: ${template.content_mode ?? "editorial"}`,
-    `Section order: ${template.section_order.join(" → ") || "(not defined)"}`,
+    `Section order (FOLLOW EXACTLY): ${template.section_order.join(" → ") || "(not defined)"}`,
     `Heading pattern: ${template.heading_pattern ?? "H2 for sections, H3 for subsections"}`,
     `Intro behavior: ${template.intro_behavior ?? "medium"}`,
-    `Section length: ${template.section_length ?? "medium"}`,
+    `Section length: ${template.section_length ?? "medium"} — ${template.section_length_behavior ?? ""}`,
     `CTA: ${template.cta_behavior || "subtle at end"}`,
     `FAQ: ${template.faq_behavior || "none"}`,
     `Ending: ${template.ending_behavior || "CTA"}`,
     ...(template.forbidden_behaviors?.length
       ? [`Forbidden for this page type:\n${template.forbidden_behaviors.map((b) => `  - ${b}`).join("\n")}`]
       : []),
+    ``,
+    snippetLines.length ? snippetLines.join("\n") : "",
+    snippetLines.length ? "" : "",
+    forbiddenLines.length ? `HARD CONSTRAINTS — FORBIDDEN:` : "",
+    ...forbiddenLines,
+    ``,
+    `ANTI-GENERIC RULE: If this output could fit any other business in this industry, it is TOO GENERIC. Every paragraph must be specific to ${brand.name} and their actual audience.`,
     ``,
     `WORDPRESS:`,
     `Allowed blocks: ${rules.allowed_block_types.join(", ") || "core/paragraph, core/heading, core/list, core/buttons, core/button, core/quote, core/separator, core/group"}`,
@@ -434,10 +400,11 @@ export async function generateFromStyleProfile(
     `- Write in ${langLabel}`,
     `- Do NOT import blog structure into service pages or vice versa`,
     `- Match the stored tone exactly`,
-  ].filter(Boolean).join("\n");
+    `- Match the reference snippet rhythm — not the words, the cadence`,
+  ].filter((l) => l !== undefined).join("\n");
 
   const lines: string[] = [
-    `Generate a ${briefing.type} page matching the stored style profile exactly.`,
+    `Generate a ${templateKey} page matching the stored style profile exactly.`,
     ``,
     `TOPIC: ${briefing.topic}`,
   ];
@@ -471,4 +438,101 @@ export async function generateFromStyleProfile(
   if (!jsonMatch) throw new Error(`Geen JSON gevonden in style-profile response`);
 
   return JSON.parse(jsonMatch[0]) as GeneratedContent;
+}
+
+// ─── VALIDATE ─────────────────────────────────────────────────────────────────
+
+export function validateGeneratedContent(
+  content: GeneratedContent,
+  profile: StyleProfile,
+  briefing: ContentBriefing
+): import("./types").ContentValidationResult {
+  const issues: import("./types").ContentValidationIssue[] = [];
+  const templateKey = contentTypeToTemplateKey(briefing.type);
+  const template = profile.data.page_type_templates[templateKey];
+  const forbidden = profile.data.forbidden_patterns_structured;
+  const html = content.content.toLowerCase();
+  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  // 1. FAQ constraint
+  if (template?.faq_allowed === false) {
+    const hasFaq =
+      html.includes("<h2") && (html.includes("veelgestelde") || html.includes("faq") || html.includes("frequently")) ||
+      html.includes('"@type":"faqpage"') ||
+      html.includes("<!-- wp:heading") && text.includes("faq");
+    if (hasFaq) {
+      issues.push({ rule: "faq_not_allowed", severity: "error", detail: `FAQ section present but faq_allowed=false for ${templateKey}` });
+    }
+  }
+
+  // 2. Schema constraint
+  if (template?.schema_allowed === false) {
+    if (html.includes("application/ld+json") || html.includes("@type")) {
+      issues.push({ rule: "schema_not_allowed", severity: "error", detail: `Schema markup present but schema_allowed=false for ${templateKey}` });
+    }
+  }
+
+  // 3. CTA constraint
+  if (template?.cta_allowed === false) {
+    if (html.includes("wp-block-button") || html.includes("<a ") && (text.includes("neem contact") || text.includes("vraag aan") || text.includes("boek nu"))) {
+      issues.push({ rule: "cta_not_allowed", severity: "warning", detail: `CTA element detected but cta_allowed=false for ${templateKey}` });
+    }
+  }
+
+  // 4. Forbidden words
+  if (forbidden?.forbidden_words?.length) {
+    for (const word of forbidden.forbidden_words) {
+      if (word && text.includes(word.toLowerCase())) {
+        issues.push({ rule: "forbidden_word", severity: "warning", detail: `Forbidden word used: "${word}"` });
+      }
+    }
+  }
+
+  // 5. Forbidden phrases
+  if (forbidden?.forbidden_phrases?.length) {
+    for (const phrase of forbidden.forbidden_phrases) {
+      if (phrase && text.includes(phrase.toLowerCase())) {
+        issues.push({ rule: "forbidden_phrase", severity: "error", detail: `Forbidden phrase used: "${phrase}"` });
+      }
+    }
+  }
+
+  // 6. Forbidden generic marketing phrases
+  if (forbidden?.forbidden_generic_marketing_phrases?.length) {
+    for (const phrase of forbidden.forbidden_generic_marketing_phrases) {
+      if (phrase && text.includes(phrase.toLowerCase())) {
+        issues.push({ rule: "generic_phrase", severity: "warning", detail: `Generic marketing phrase used: "${phrase}"` });
+      }
+    }
+  }
+
+  // 7. Inline styles (if disallowed)
+  if (profile.data.wordpress_implementation_rules.forbid_inline_styles) {
+    if (html.includes("style=\"") || html.includes("style='")) {
+      issues.push({ rule: "inline_style", severity: "warning", detail: "Inline styles used but forbid_inline_styles=true" });
+    }
+  }
+
+  // 8. H1 tag
+  if (html.includes("<h1")) {
+    issues.push({ rule: "h1_forbidden", severity: "error", detail: "<h1> tag found in content — forbidden in WordPress context" });
+  }
+
+  // 9. Generic AI clichés
+  const aiCliches = [
+    "in het huidige digitale landschap",
+    "in today's digital landscape",
+    "het is belangrijk om te onthouden",
+    "laten we eens kijken naar",
+    "als we kijken naar",
+    "in een wereld waar",
+  ];
+  for (const cliche of aiCliches) {
+    if (text.includes(cliche)) {
+      issues.push({ rule: "ai_cliche", severity: "warning", detail: `AI cliché detected: "${cliche}"` });
+    }
+  }
+
+  const errors = issues.filter((i) => i.severity === "error");
+  return { passed: errors.length === 0, issues };
 }
