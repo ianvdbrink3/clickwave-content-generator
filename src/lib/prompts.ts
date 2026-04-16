@@ -113,16 +113,60 @@ function blogPrompt(briefing: ContentBriefing): string {
   return parts.join("\n");
 }
 
-function pagePrompt(briefing: ContentBriefing): string {
+function servicePagePrompt(briefing: ContentBriefing): string {
   const parts: string[] = [
-    `Schrijf een servicepagina / informatiepagina.\n`,
-    `ONDERWERP: ${briefing.topic}`,
+    `Schrijf een servicepagina die converteert en specifiek is voor de dienst.\n`,
+    `DIENST/ONDERWERP: ${briefing.topic}`,
+  ];
+  if (briefing.title) parts.push(`GEWENSTE TITEL: ${briefing.title}`);
+  if (briefing.keywords?.length) parts.push(`FOCUS KEYWORDS: ${briefing.keywords.join(", ")}`);
+  if (briefing.secondaryKeywords?.length)
+    parts.push(`SECUNDAIRE KEYWORDS: ${briefing.secondaryKeywords.join(", ")}`);
+  parts.push(`LENGTE: ${LENGTH_MAP[briefing.targetLength]}`);
+  parts.push(
+    `\nSTRUCTUUR VEREISTEN (exact deze volgorde):\n1. INTRO: specifiek voordeel + doelgroep (max 2 alinea's)\n2. WAT HOUDT HET IN: uitleg van de dienst zonder jargon\n3. VOORDELEN: 3-5 concrete voordelen als wp:list\n4. HOE HET WERKT: max 4 processtappen als wp:list ordered\n5. VOOR WIE: doelgroep-alinea\n6. VERTROUWENSSIGNALEN: korte erkenning/bewijs (geen neppe testimonials)\n7. FAQ: 3-4 relevante vragen als h3 + p\n8. CTA: specifieke call-to-action alinea + button\n\nREGELS:\n- Geen generieke marketing: geen "wij zijn de beste", geen "top kwaliteit"\n- Elk voordeel moet aantoonbaar zijn voor deze specifieke dienst\n- CTA-tekst moet aansluiten op de dienst (niet generiek "Neem contact op")`
+  );
+  if (briefing.internalLinksToInclude?.length)
+    parts.push(
+      `VERPLICHTE INTERNE LINKS:\n${briefing.internalLinksToInclude.map((l) => `- ${l}`).join("\n")}`
+    );
+  if (briefing.additionalInstructions)
+    parts.push(`EXTRA INSTRUCTIES: ${briefing.additionalInstructions}`);
+  return parts.join("\n");
+}
+
+function locationPagePrompt(briefing: ContentBriefing): string {
+  const parts: string[] = [
+    `Schrijf een locatiepagina die lokaal relevant is en converteert.\n`,
+    `LOCATIE/DIENST: ${briefing.topic}`,
   ];
   if (briefing.title) parts.push(`GEWENSTE TITEL: ${briefing.title}`);
   if (briefing.keywords?.length) parts.push(`FOCUS KEYWORDS: ${briefing.keywords.join(", ")}`);
   parts.push(`LENGTE: ${LENGTH_MAP[briefing.targetLength]}`);
   parts.push(
-    `\nSTRUCTUUR VEREISTEN:\n- Heldere H2 structuur (max 4-5 secties)\n- Geen opsomming van bullets als vervanging voor echte alinea's\n- Sluit af met een CTA`
+    `\nSTRUCTUUR VEREISTEN (exact deze volgorde):\n1. INTRO: specifiek voor de locatie, eerste zin bevat plaatsnaam + dienst\n2. DIENSTAANBOD IN DE REGIO: wat wordt er in deze regio aangeboden\n3. LOKALE RELEVANTIE: waarom juist in deze regio/stad (max 2 alinea's)\n4. HOE HET WERKT: bereikbaarheid, service gebied, werkwijze\n5. VEELGESTELDE LOKALE VRAGEN: 3 vragen als h3 + p met lokale context\n6. CTA: locatiespecifieke call-to-action\n\nREGELS:\n- Gebruik de plaatsnaam minimaal 3x in de content\n- Geen generieke "wij werken door heel Nederland" zonder lokale specificiteit\n- Voeg LocalBusiness schema toe als wp:html block\n- Geen fake reviews of testimonials`
+  );
+  if (briefing.internalLinksToInclude?.length)
+    parts.push(
+      `VERPLICHTE INTERNE LINKS:\n${briefing.internalLinksToInclude.map((l) => `- ${l}`).join("\n")}`
+    );
+  if (briefing.additionalInstructions)
+    parts.push(`EXTRA INSTRUCTIES: ${briefing.additionalInstructions}`);
+  return parts.join("\n");
+}
+
+function informationalPagePrompt(briefing: ContentBriefing): string {
+  const parts: string[] = [
+    `Schrijf een informatieve pagina die de lezer helpt en intern doorlinkt.\n`,
+    `ONDERWERP: ${briefing.topic}`,
+  ];
+  if (briefing.title) parts.push(`GEWENSTE TITEL: ${briefing.title}`);
+  if (briefing.keywords?.length) parts.push(`FOCUS KEYWORDS: ${briefing.keywords.join(", ")}`);
+  if (briefing.secondaryKeywords?.length)
+    parts.push(`SECUNDAIRE KEYWORDS: ${briefing.secondaryKeywords.join(", ")}`);
+  parts.push(`LENGTE: ${LENGTH_MAP[briefing.targetLength]}`);
+  parts.push(
+    `\nSTRUCTUUR VEREISTEN:\n- Heldere H2 structuur (3-5 secties)\n- Begin direct met de meest relevante informatie (geen uitgebreide inleiding)\n- Gebruik concrete voorbeelden in elke sectie\n- Sluit elke sectie af met een praktische conclusie\n- FAQ sectie met 4-6 vragen + JSON-LD FAQPage schema\n- Eindigt met een korte verdere-leeslijst / interne links sectie (GEEN CTA)\n\nREGELS:\n- Neutraal, informatief — geen commerciële toon\n- Geen directe CTA's tenzij uitdrukkelijk gevraagd\n- Geen superlatieven of claims zonder bronvermelding\n- Focus op zoekvraag beantwoorden`
   );
   if (briefing.internalLinksToInclude?.length)
     parts.push(
@@ -187,42 +231,22 @@ function faqPrompt(briefing: ContentBriefing): string {
   return parts.join("\n");
 }
 
-const OUTPUT_FORMAT_STANDARD = `\n\n## OUTPUT FORMAAT\nGeef ALLEEN een JSON object terug. Geen markdown backticks, geen uitleg:\n{
-  "title": "De titel",
-  "slug": "url-slug-zonder-stopwoorden",
-  "content": "Volledige HTML content als één string",
-  "metaDescription": "140-155 tekens, pakkend, met focus keyword",
-  "excerpt": "Max 300 tekens",
-  "suggestedCategories": ["categorie"],
-  "suggestedTags": ["tag1", "tag2", "tag3"],
-  "estimatedReadingTime": 5,
-  "wordCount": 1000,
-  "keywordDensity": {"keyword": 1.5}
-}`;
+const OUTPUT_FORMAT_STANDARD = `\n\n## OUTPUT FORMAAT\nGeef ALLEEN een JSON object terug. Geen markdown backticks, geen uitleg:\n{\n  "title": "De titel",\n  "slug": "url-slug-zonder-stopwoorden",\n  "content": "Volledige HTML content als één string",\n  "metaDescription": "140-155 tekens, pakkend, met focus keyword",\n  "excerpt": "Max 300 tekens",\n  "suggestedCategories": ["categorie"],\n  "suggestedTags": ["tag1", "tag2", "tag3"],\n  "estimatedReadingTime": 5,\n  "wordCount": 1000,\n  "keywordDensity": {"keyword": 1.5}\n}`;
 
-const OUTPUT_FORMAT_PRODUCT = `\n\n## OUTPUT FORMAAT\nGeef ALLEEN een JSON object terug. Geen markdown backticks, geen uitleg:\n{
-  "title": "Productnaam",
-  "slug": "url-slug",
-  "shortDescription": "Max 150 tekens",
-  "content": "Volledige lange beschrijving HTML",
-  "metaDescription": "140-155 tekens, met keyword",
-  "excerpt": "Max 300 tekens",
-  "suggestedCategories": ["categorie"],
-  "suggestedTags": ["tag1", "tag2"],
-  "estimatedReadingTime": 3,
-  "wordCount": 600,
-  "productAttributes": [{"name": "Materiaal", "value": "..."}]
-}`;
+const OUTPUT_FORMAT_PRODUCT = `\n\n## OUTPUT FORMAAT\nGeef ALLEEN een JSON object terug. Geen markdown backticks, geen uitleg:\n{\n  "title": "Productnaam",\n  "slug": "url-slug",\n  "shortDescription": "Max 150 tekens",\n  "content": "Volledige lange beschrijving HTML",\n  "metaDescription": "140-155 tekens, met keyword",\n  "excerpt": "Max 300 tekens",\n  "suggestedCategories": ["categorie"],\n  "suggestedTags": ["tag1", "tag2"],\n  "estimatedReadingTime": 3,\n  "wordCount": 600,\n  "productAttributes": [{"name": "Materiaal", "value": "..."}]\n}`;
 
 export function buildUserPrompt(briefing: ContentBriefing): string {
   const typePrompts: Record<ContentType, (b: ContentBriefing) => string> = {
     blog: blogPrompt,
-    page: pagePrompt,
+    service_page: servicePagePrompt,
+    location_page: locationPagePrompt,
+    informational: informationalPagePrompt,
+    page: servicePagePrompt, // legacy alias → service_page behaviour
     product: productPrompt,
     landing: landingPrompt,
     faq: faqPrompt,
   };
-  const body = typePrompts[briefing.type](briefing);
+  const body = typePrompts[briefing.type]?.(briefing) ?? servicePagePrompt(briefing);
   const format =
     briefing.type === "product" ? OUTPUT_FORMAT_PRODUCT : OUTPUT_FORMAT_STANDARD;
   return body + format;
