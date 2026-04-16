@@ -13,6 +13,8 @@ const CONTENT_TYPES: { value: ContentType; label: string }[] = [
   { value: "faq", label: "FAQ" },
 ];
 
+type PreviewTab = "preview" | "meta" | "html";
+
 export default function GeneratePage() {
   const { id } = useParams<{ id: string }>();
   const [brand, setBrand] = useState<BrandProfile | null>(null);
@@ -22,7 +24,7 @@ export default function GeneratePage() {
   const [content, setContent] = useState<GeneratedContent | null>(null);
   const [error, setError] = useState("");
   const [publishResult, setPublishResult] = useState<any>(null);
-  const [showRawHtml, setShowRawHtml] = useState(false);
+  const [previewTab, setPreviewTab] = useState<PreviewTab>("preview");
 
   // Briefing fields
   const [type, setType] = useState<ContentType>("blog");
@@ -47,6 +49,7 @@ export default function GeneratePage() {
     setError("");
     setContent(null);
     setPublishResult(null);
+    setPreviewTab("preview");
 
     const briefing: ContentBriefing = {
       brandId: id,
@@ -82,7 +85,7 @@ export default function GeneratePage() {
     setPublishing(true);
     setError("");
     try {
-      const wpType = type === "product" ? "product" : type === "page" || type === "landing" || type === "faq" ? "page" : "post";
+      const wpType = type === "product" ? "product" : (type === "page" || type === "landing" || type === "faq") ? "page" : "post";
       const res = await fetch("/api/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -123,116 +126,106 @@ export default function GeneratePage() {
     marginBottom: "5px",
   } as React.CSSProperties;
 
+  // Strip wp:block comments for preview, keep the inner HTML
+  const cleanHtml = content?.content.replace(/<!--[^>]*-->/g, "") ?? "";
+
   return (
     <div>
-      <div style={{ marginBottom: "28px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px" }}>
-          <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: brand.style.primaryColor }} />
-          <h1 style={{ fontSize: "22px", fontWeight: 600, color: "var(--text)", margin: 0, letterSpacing: "-0.02em" }}>
-            {brand.name}
-          </h1>
+      {/* Page header */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "28px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: brand.style.primaryColor, flexShrink: 0 }} />
+          <div>
+            <h1 style={{ fontSize: "20px", fontWeight: 600, color: "var(--text)", margin: 0, letterSpacing: "-0.02em" }}>
+              {brand.name}
+            </h1>
+            <p style={{ color: "var(--text-muted)", fontSize: "13px", margin: 0 }}>Content genereren</p>
+          </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginLeft: "18px" }}>
-          <p style={{ color: "var(--text-muted)", fontSize: "13.5px", margin: 0 }}>Content genereren</p>
-          <Link href={`/brands/${id}/history`} style={{ fontSize: "12px", color: "var(--gold)", textDecoration: "none", opacity: 0.8 }}>
-            Geschiedenis →
-          </Link>
-        </div>
+        <Link href={`/brands/${id}/history`} style={{ fontSize: "12px", color: "var(--gold)", textDecoration: "none", opacity: 0.7 }}>
+          Geschiedenis →
+        </Link>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px", alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: "20px", alignItems: "start" }}>
 
-        {/* Briefing */}
+        {/* ── LEFT: Briefing form ── */}
         <div style={{
-          background: "linear-gradient(160deg, var(--black-2) 0%, var(--black-1) 100%)",
+          background: "var(--black-1)",
           border: "1px solid var(--border)",
           borderRadius: "12px",
-          padding: "24px",
+          padding: "20px",
           display: "flex",
           flexDirection: "column",
-          gap: "16px",
+          gap: "14px",
+          position: "sticky",
+          top: "24px",
         }}>
-          <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text)", margin: 0 }}>Briefing</h2>
+          <h2 style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-muted)", margin: 0, textTransform: "uppercase", letterSpacing: "0.08em" }}>Briefing</h2>
 
-          {/* Content type */}
           <div>
             <label style={lbl}>Type</label>
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: "5px", flexWrap: "wrap" }}>
               {CONTENT_TYPES.map((t) => (
-                <button
-                  key={t.value}
-                  onClick={() => setType(t.value)}
-                  style={{
-                    padding: "7px 14px",
-                    borderRadius: "7px",
-                    fontSize: "12.5px",
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    fontFamily: "inherit",
-                    transition: "all 0.15s",
-                    background: type === t.value ? "var(--gold)" : "var(--black-3)",
-                    color: type === t.value ? "var(--black)" : "var(--text-muted)",
-                    border: `1px solid ${type === t.value ? "var(--gold)" : "var(--border)"}`,
-                  }}
-                >
-                  {t.label}
-                </button>
+                <button key={t.value} onClick={() => setType(t.value)} style={{
+                  padding: "5px 12px",
+                  borderRadius: "6px",
+                  fontSize: "12px",
+                  fontWeight: 500,
+                  cursor: "pointer",
+                  fontFamily: "inherit",
+                  transition: "all 0.15s",
+                  background: type === t.value ? "var(--gold)" : "var(--black-3)",
+                  color: type === t.value ? "var(--black)" : "var(--text-muted)",
+                  border: `1px solid ${type === t.value ? "var(--gold)" : "var(--border)"}`,
+                }}>{t.label}</button>
               ))}
             </div>
           </div>
 
           <div>
             <label style={lbl}>Onderwerp *</label>
-            <textarea
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              rows={4}
-              placeholder="Beschrijf zo gedetailleerd mogelijk wat je wilt..."
-              style={{ ...inp, resize: "vertical" }}
-            />
+            <textarea value={topic} onChange={(e) => setTopic(e.target.value)} rows={3}
+              placeholder="Beschrijf zo gedetailleerd mogelijk..."
+              style={{ ...inp, resize: "vertical" }} />
           </div>
 
           <div>
             <label style={lbl}>
-              {type === "product" ? "Productnaam" : type === "landing" ? "Gewenste headline" : "Gewenste titel"}
+              {type === "product" ? "Productnaam" : type === "landing" ? "Headline" : "Titel"}
               <span style={{ color: "var(--text-dim)", fontWeight: 400 }}> (optioneel)</span>
             </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Laat leeg voor automatisch"
-              style={inp}
-            />
+            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)}
+              placeholder="Automatisch genereren" style={inp} />
           </div>
 
           <div>
-            <label style={lbl}>Focus keywords <span style={{ color: "var(--text-dim)", fontWeight: 400 }}>(komma-gescheiden)</span></label>
-            <input type="text" value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="keyword 1, keyword 2" style={inp} />
+            <label style={lbl}>Focus keywords</label>
+            <input type="text" value={keywords} onChange={(e) => setKeywords(e.target.value)}
+              placeholder="keyword 1, keyword 2" style={inp} />
           </div>
 
           {type !== "product" && type !== "faq" && (
             <div>
               <label style={lbl}>Secundaire keywords</label>
-              <input type="text" value={secondaryKeywords} onChange={(e) => setSecondaryKeywords(e.target.value)} placeholder="secondary 1, secondary 2" style={inp} />
+              <input type="text" value={secondaryKeywords} onChange={(e) => setSecondaryKeywords(e.target.value)}
+                placeholder="secondary 1, secondary 2" style={inp} />
             </div>
           )}
 
           {type === "product" && (
             <div>
-              <label style={lbl}>Prijs <span style={{ color: "var(--text-dim)", fontWeight: 400 }}>(optioneel)</span></label>
-              <input type="text" value={productPrice} onChange={(e) => setProductPrice(e.target.value)} placeholder="€ 149,00" style={inp} />
+              <label style={lbl}>Prijs</label>
+              <input type="text" value={productPrice} onChange={(e) => setProductPrice(e.target.value)}
+                placeholder="€ 149,00" style={inp} />
             </div>
           )}
 
           {type !== "product" && (
             <div>
               <label style={lbl}>Lengte</label>
-              <select
-                value={targetLength}
-                onChange={(e) => setTargetLength(e.target.value as ContentBriefing["targetLength"])}
-                style={{ ...inp, cursor: "pointer" }}
-              >
+              <select value={targetLength} onChange={(e) => setTargetLength(e.target.value as ContentBriefing["targetLength"])}
+                style={{ ...inp, cursor: "pointer" }}>
                 <option value="kort">Kort (~500 woorden)</option>
                 <option value="middel">Middel (~1000 woorden)</option>
                 <option value="lang">Lang (~1500 woorden)</option>
@@ -243,256 +236,563 @@ export default function GeneratePage() {
 
           <div>
             <label style={lbl}>Extra instructies</label>
-            <textarea
-              value={additionalInstructions}
-              onChange={(e) => setAdditionalInstructions(e.target.value)}
-              rows={2}
-              placeholder="Speciale wensen, invalshoek, etc."
-              style={{ ...inp, resize: "vertical" }}
-            />
+            <textarea value={additionalInstructions} onChange={(e) => setAdditionalInstructions(e.target.value)} rows={2}
+              placeholder="Speciale wensen, invalshoek..." style={{ ...inp, resize: "vertical" }} />
           </div>
 
           {type !== "product" && type !== "faq" && (
             <div>
               <label style={lbl}>Interne links <span style={{ color: "var(--text-dim)", fontWeight: 400 }}>(één per regel)</span></label>
-              <textarea
-                value={internalLinks}
-                onChange={(e) => setInternalLinks(e.target.value)}
-                rows={2}
-                placeholder={`${brand.websiteUrl}/diensten/`}
-                style={{ ...inp, resize: "vertical" }}
-              />
+              <textarea value={internalLinks} onChange={(e) => setInternalLinks(e.target.value)} rows={2}
+                placeholder={`${brand.websiteUrl}/diensten/`} style={{ ...inp, resize: "vertical" }} />
             </div>
           )}
 
-          <button
-            onClick={handleGenerate}
-            disabled={generating || !topic.trim()}
-            style={{
-              padding: "11px 24px",
-              background: generating || !topic.trim() ? "var(--black-3)" : "var(--gold)",
-              border: "none",
-              borderRadius: "9px",
-              color: generating || !topic.trim() ? "var(--text-dim)" : "var(--black)",
-              fontSize: "14px",
-              fontWeight: 600,
-              cursor: generating || !topic.trim() ? "not-allowed" : "pointer",
-              fontFamily: "inherit",
-              transition: "all 0.15s",
-            }}
-          >
+          <button onClick={handleGenerate} disabled={generating || !topic.trim()} style={{
+            padding: "11px 0",
+            background: generating || !topic.trim() ? "var(--black-3)" : "var(--gold)",
+            border: "none",
+            borderRadius: "9px",
+            color: generating || !topic.trim() ? "var(--text-dim)" : "var(--black)",
+            fontSize: "13.5px",
+            fontWeight: 700,
+            cursor: generating || !topic.trim() ? "not-allowed" : "pointer",
+            fontFamily: "inherit",
+            transition: "all 0.15s",
+            width: "100%",
+          }}>
             {generating ? "Genereren..." : "Genereer content →"}
           </button>
         </div>
 
-        {/* Preview */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        {/* ── RIGHT: Preview panel ── */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
+
+          {/* Error */}
           {error && (
-            <div style={{
-              padding: "12px 16px",
-              background: "rgba(248,113,113,0.08)",
-              border: "1px solid rgba(248,113,113,0.2)",
-              borderRadius: "8px",
-              color: "var(--error)",
-              fontSize: "13.5px",
-            }}>
+            <div style={{ padding: "12px 16px", background: "rgba(248,113,113,0.08)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: "10px", color: "var(--error)", fontSize: "13.5px", marginBottom: "12px" }}>
               {error}
             </div>
           )}
 
+          {/* Generating state */}
           {generating && (
             <div style={{
-              background: "linear-gradient(160deg, var(--black-2) 0%, var(--black-1) 100%)",
+              background: "var(--black-1)",
               border: "1px solid var(--border)",
               borderRadius: "12px",
-              padding: "48px 24px",
+              padding: "80px 24px",
               textAlign: "center",
             }}>
               <div style={{
-                width: "32px",
-                height: "32px",
-                borderRadius: "50%",
-                border: "2px solid var(--gold)",
-                borderTopColor: "transparent",
-                margin: "0 auto 16px",
+                width: "36px", height: "36px", borderRadius: "50%",
+                border: "2px solid var(--gold)", borderTopColor: "transparent",
+                margin: "0 auto 20px",
                 animation: "spin 0.8s linear infinite",
               }} />
-              <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: 0 }}>Content wordt gegenereerd...</p>
-              <p style={{ color: "var(--text-dim)", fontSize: "12px", margin: "4px 0 0" }}>Dit duurt 20–60 seconden</p>
+              <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: "0 0 6px" }}>Content wordt gegenereerd...</p>
+              <p style={{ color: "var(--text-dim)", fontSize: "12.5px", margin: 0 }}>Dit duurt 20–60 seconden</p>
               <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
             </div>
           )}
 
-          {content && !generating && (
+          {/* Empty state */}
+          {!content && !generating && !error && (
             <div style={{
-              background: "linear-gradient(160deg, var(--black-2) 0%, var(--black-1) 100%)",
-              border: "1px solid var(--border)",
+              background: "var(--black-1)",
+              border: "1px dashed var(--border)",
               borderRadius: "12px",
-              padding: "24px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "14px",
+              padding: "80px 24px",
+              textAlign: "center",
             }}>
-              <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text)", margin: 0 }}>Preview</h2>
-
-              <div>
-                <label style={lbl}>Titel</label>
-                <input type="text" value={content.title} onChange={(e) => setContent({ ...content, title: e.target.value })} style={inp} />
-              </div>
-              <div>
-                <label style={lbl}>Slug</label>
-                <input type="text" value={content.slug} onChange={(e) => setContent({ ...content, slug: e.target.value })} style={inp} />
-              </div>
-
-              {content.shortDescription && (
-                <div>
-                  <label style={lbl}>Korte beschrijving <span style={{ color: `${content.shortDescription.length > 150 ? "var(--error)" : "var(--text-dim)"}`, fontWeight: 400 }}>{content.shortDescription.length}/150</span></label>
-                  <textarea value={content.shortDescription} onChange={(e) => setContent({ ...content, shortDescription: e.target.value })} rows={2} style={{ ...inp, resize: "none" }} />
-                </div>
-              )}
-
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "5px" }}>
-                  <label style={{ ...lbl, marginBottom: 0 }}>Meta description</label>
-                  <span style={{
-                    fontSize: "11px",
-                    fontWeight: 500,
-                    color: content.metaDescription.length >= 140 && content.metaDescription.length <= 155
-                      ? "var(--success)"
-                      : "var(--warning)",
-                  }}>
-                    {content.metaDescription.length}/155
-                  </span>
-                </div>
-                <textarea value={content.metaDescription} onChange={(e) => setContent({ ...content, metaDescription: e.target.value })} rows={2} style={{ ...inp, resize: "none" }} />
-              </div>
-
-              <div>
-                <label style={lbl}>Excerpt</label>
-                <textarea value={content.excerpt} onChange={(e) => setContent({ ...content, excerpt: e.target.value })} rows={2} style={{ ...inp, resize: "none" }} />
-              </div>
-
-              {/* Stats */}
-              <div style={{ display: "flex", gap: "16px", padding: "8px 12px", background: "var(--black-3)", borderRadius: "7px" }}>
-                {[
-                  { label: "Woorden", value: content.wordCount },
-                  { label: "Leestijd", value: `${content.estimatedReadingTime} min` },
-                  { label: "Tags", value: content.suggestedTags?.slice(0, 2).join(", ") || "–" },
-                ].map((s) => (
-                  <div key={s.label}>
-                    <div style={{ fontSize: "10px", color: "var(--text-dim)", textTransform: "uppercase", letterSpacing: "0.06em" }}>{s.label}</div>
-                    <div style={{ fontSize: "13px", color: "var(--text)", fontWeight: 500 }}>{s.value}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Content */}
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "5px" }}>
-                  <label style={{ ...lbl, marginBottom: 0 }}>Content</label>
-                  <button
-                    onClick={() => setShowRawHtml(!showRawHtml)}
-                    style={{
-                      background: "none",
-                      border: "1px solid var(--border)",
-                      borderRadius: "5px",
-                      padding: "3px 8px",
-                      fontSize: "11px",
-                      color: "var(--text-muted)",
-                      cursor: "pointer",
-                      fontFamily: "inherit",
-                    }}
-                  >
-                    {showRawHtml ? "Preview" : "HTML"}
-                  </button>
-                </div>
-                {showRawHtml ? (
-                  <textarea
-                    value={content.content}
-                    onChange={(e) => setContent({ ...content, content: e.target.value })}
-                    rows={14}
-                    style={{ ...inp, resize: "vertical", fontFamily: "monospace", fontSize: "12px" }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      padding: "16px",
-                      background: "var(--black-3)",
-                      borderRadius: "8px",
-                      border: "1px solid var(--border)",
-                      maxHeight: "320px",
-                      overflowY: "auto",
-                      fontSize: "13px",
-                      lineHeight: "1.7",
-                      color: "var(--text-muted)",
-                    }}
-                    dangerouslySetInnerHTML={{ __html: content.content.replace(/<!--[^>]*-->/g, "") }}
-                  />
-                )}
-              </div>
-
-              {/* Actions */}
-              <div style={{ display: "flex", gap: "8px", paddingTop: "4px" }}>
-                <button
-                  onClick={handleGenerate}
-                  disabled={generating}
-                  style={{
-                    padding: "9px 16px",
-                    background: "var(--black-3)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "8px",
-                    color: "var(--text-muted)",
-                    fontSize: "13px",
-                    cursor: "pointer",
-                    fontFamily: "inherit",
-                  }}
-                >
-                  Opnieuw
-                </button>
-                <button
-                  onClick={handlePublish}
-                  disabled={publishing}
-                  style={{
-                    flex: 1,
-                    padding: "9px 16px",
-                    background: publishing ? "var(--black-3)" : "var(--success)",
-                    border: "none",
-                    borderRadius: "8px",
-                    color: publishing ? "var(--text-dim)" : "white",
-                    fontSize: "13.5px",
-                    fontWeight: 600,
-                    cursor: publishing ? "not-allowed" : "pointer",
-                    fontFamily: "inherit",
-                  }}
-                >
-                  {publishing ? "Publiceren..." : `Publiceer als ${brand.wp.defaultPostStatus} →`}
-                </button>
-              </div>
-
-              {publishResult?.success && (
-                <div style={{ padding: "12px 16px", background: "rgba(62,207,142,0.08)", border: "1px solid rgba(62,207,142,0.2)", borderRadius: "8px" }}>
-                  <p style={{ color: "var(--success)", fontSize: "13.5px", fontWeight: 500, margin: "0 0 4px" }}>Gepubliceerd!</p>
-                  <a href={publishResult.editUrl} target="_blank" rel="noopener" style={{ color: "var(--success)", fontSize: "13px", opacity: 0.8 }}>
-                    Bekijk in WordPress →
-                  </a>
-                </div>
-              )}
+              <div style={{ fontSize: "32px", marginBottom: "14px", opacity: 0.2 }}>◎</div>
+              <p style={{ color: "var(--text-dim)", fontSize: "13.5px" }}>
+                Vul de briefing in en klik op &quot;Genereer content&quot;
+              </p>
             </div>
           )}
 
-          {!content && !generating && !error && (
-            <div style={{
-              background: "linear-gradient(160deg, var(--black-2) 0%, var(--black-1) 100%)",
-              border: "1px solid var(--border)",
-              borderRadius: "12px",
-              padding: "48px 24px",
-              textAlign: "center",
-            }}>
-              <div style={{ fontSize: "28px", marginBottom: "12px", opacity: 0.3 }}>◎</div>
-              <p style={{ color: "var(--text-dim)", fontSize: "13.5px" }}>
-                Vul links een briefing in en klik op &quot;Genereer content&quot;
-              </p>
-            </div>
+          {/* Content ready */}
+          {content && !generating && (
+            <>
+              {/* Tab bar + actions */}
+              <div style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                borderBottom: "1px solid var(--border)",
+                marginBottom: "0",
+                background: "var(--black-1)",
+                borderRadius: "12px 12px 0 0",
+                padding: "0 16px",
+                border: "1px solid var(--border)",
+                borderBottom: "none",
+              }}>
+                <div style={{ display: "flex", gap: "0" }}>
+                  {(["preview", "meta", "html"] as PreviewTab[]).map((tab) => (
+                    <button key={tab} onClick={() => setPreviewTab(tab)} style={{
+                      padding: "12px 16px",
+                      background: "none",
+                      border: "none",
+                      borderBottom: `2px solid ${previewTab === tab ? "var(--gold)" : "transparent"}`,
+                      color: previewTab === tab ? "var(--text)" : "var(--text-dim)",
+                      fontSize: "12.5px",
+                      fontWeight: previewTab === tab ? 600 : 400,
+                      cursor: "pointer",
+                      fontFamily: "inherit",
+                      transition: "all 0.15s",
+                      textTransform: "capitalize",
+                    }}>
+                      {tab === "preview" ? "Preview" : tab === "meta" ? "SEO & Meta" : "HTML"}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Stats pill */}
+                <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                  <span style={{ fontSize: "11.5px", color: "var(--text-dim)" }}>
+                    {content.wordCount} woorden · {content.estimatedReadingTime} min
+                  </span>
+                  <div style={{ display: "flex", gap: "6px" }}>
+                    <button onClick={handleGenerate} disabled={generating} style={{
+                      padding: "6px 12px",
+                      background: "var(--black-3)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "7px",
+                      color: "var(--text-muted)",
+                      fontSize: "12px",
+                      cursor: "pointer",
+                      fontFamily: "inherit",
+                    }}>↺ Opnieuw</button>
+                    <button onClick={handlePublish} disabled={publishing} style={{
+                      padding: "6px 16px",
+                      background: publishing ? "var(--black-3)" : "var(--success)",
+                      border: "none",
+                      borderRadius: "7px",
+                      color: publishing ? "var(--text-dim)" : "#0a1a10",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      cursor: publishing ? "not-allowed" : "pointer",
+                      fontFamily: "inherit",
+                    }}>
+                      {publishing ? "Publiceren..." : `Publiceer → ${brand.wp.defaultPostStatus}`}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tab content */}
+              <div style={{
+                background: previewTab === "preview" ? "#ffffff" : "var(--black-1)",
+                border: "1px solid var(--border)",
+                borderTop: "none",
+                borderRadius: "0 0 12px 12px",
+                overflow: "hidden",
+              }}>
+
+                {/* ── PREVIEW TAB: real WordPress article look ── */}
+                {previewTab === "preview" && (
+                  <div style={{ padding: "0" }}>
+                    {/* Browser chrome simulation */}
+                    <div style={{
+                      background: "#f5f5f5",
+                      borderBottom: "1px solid #e0e0e0",
+                      padding: "8px 16px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                    }}>
+                      <div style={{ display: "flex", gap: "5px" }}>
+                        {["#ff5f57","#febc2e","#28c840"].map(c => (
+                          <div key={c} style={{ width: "10px", height: "10px", borderRadius: "50%", background: c }} />
+                        ))}
+                      </div>
+                      <div style={{
+                        flex: 1,
+                        background: "#fff",
+                        border: "1px solid #d0d0d0",
+                        borderRadius: "5px",
+                        padding: "3px 10px",
+                        fontSize: "11.5px",
+                        color: "#555",
+                        fontFamily: "system-ui, sans-serif",
+                      }}>
+                        {brand.websiteUrl.replace(/\/$/, "")}/{content.slug}
+                      </div>
+                    </div>
+
+                    {/* Article body */}
+                    <div style={{
+                      padding: "48px 64px 64px",
+                      maxWidth: "780px",
+                      margin: "0 auto",
+                      fontFamily: "Georgia, 'Times New Roman', serif",
+                    }}>
+                      {/* Category / breadcrumb */}
+                      {content.suggestedCategories?.[0] && (
+                        <div style={{
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          letterSpacing: "0.1em",
+                          textTransform: "uppercase",
+                          color: brand.style.primaryColor,
+                          marginBottom: "16px",
+                          fontFamily: "system-ui, sans-serif",
+                        }}>
+                          {content.suggestedCategories[0]}
+                        </div>
+                      )}
+
+                      {/* H1 title */}
+                      <h1 style={{
+                        fontSize: "36px",
+                        fontWeight: 700,
+                        lineHeight: 1.2,
+                        color: "#111",
+                        margin: "0 0 16px",
+                        letterSpacing: "-0.02em",
+                        fontFamily: "system-ui, -apple-system, sans-serif",
+                      }}>
+                        {content.title}
+                      </h1>
+
+                      {/* Meta row */}
+                      <div style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "16px",
+                        marginBottom: "32px",
+                        paddingBottom: "24px",
+                        borderBottom: "1px solid #e8e8e8",
+                        fontFamily: "system-ui, sans-serif",
+                        fontSize: "13px",
+                        color: "#777",
+                      }}>
+                        <span>Gepubliceerd door <strong style={{ color: "#444" }}>{brand.name}</strong></span>
+                        <span>·</span>
+                        <span>{new Date().toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })}</span>
+                        <span>·</span>
+                        <span>{content.estimatedReadingTime} min leestijd</span>
+                      </div>
+
+                      {/* Short description for products */}
+                      {content.shortDescription && (
+                        <p style={{
+                          fontSize: "18px",
+                          lineHeight: 1.6,
+                          color: "#333",
+                          marginBottom: "32px",
+                          fontStyle: "italic",
+                          borderLeft: `3px solid ${brand.style.primaryColor}`,
+                          paddingLeft: "16px",
+                        }}>
+                          {content.shortDescription}
+                        </p>
+                      )}
+
+                      {/* Main content */}
+                      <div
+                        className="wp-preview-content"
+                        dangerouslySetInnerHTML={{ __html: cleanHtml }}
+                      />
+
+                      {/* Tags */}
+                      {content.suggestedTags?.length > 0 && (
+                        <div style={{
+                          marginTop: "48px",
+                          paddingTop: "24px",
+                          borderTop: "1px solid #e8e8e8",
+                          display: "flex",
+                          gap: "6px",
+                          flexWrap: "wrap",
+                          fontFamily: "system-ui, sans-serif",
+                        }}>
+                          {content.suggestedTags.map((tag) => (
+                            <span key={tag} style={{
+                              padding: "4px 10px",
+                              background: "#f0f0f0",
+                              borderRadius: "20px",
+                              fontSize: "12px",
+                              color: "#555",
+                            }}>{tag}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* WordPress preview styles */}
+                    <style>{`
+                      .wp-preview-content {
+                        font-size: 17px;
+                        line-height: 1.8;
+                        color: #222;
+                      }
+                      .wp-preview-content p {
+                        margin: 0 0 20px;
+                      }
+                      .wp-preview-content h2 {
+                        font-family: system-ui, -apple-system, sans-serif;
+                        font-size: 26px;
+                        font-weight: 700;
+                        color: #111;
+                        margin: 40px 0 16px;
+                        letter-spacing: -0.01em;
+                        line-height: 1.25;
+                      }
+                      .wp-preview-content h3 {
+                        font-family: system-ui, -apple-system, sans-serif;
+                        font-size: 20px;
+                        font-weight: 600;
+                        color: #222;
+                        margin: 28px 0 12px;
+                        line-height: 1.3;
+                      }
+                      .wp-preview-content h4 {
+                        font-family: system-ui, -apple-system, sans-serif;
+                        font-size: 17px;
+                        font-weight: 600;
+                        color: #333;
+                        margin: 20px 0 8px;
+                      }
+                      .wp-preview-content ul, .wp-preview-content ol {
+                        margin: 0 0 20px 24px;
+                        padding: 0;
+                      }
+                      .wp-preview-content li {
+                        margin-bottom: 6px;
+                      }
+                      .wp-preview-content strong, .wp-preview-content b {
+                        font-weight: 700;
+                        color: #111;
+                      }
+                      .wp-preview-content em, .wp-preview-content i {
+                        font-style: italic;
+                      }
+                      .wp-preview-content a {
+                        color: ${brand.style.primaryColor};
+                        text-decoration: underline;
+                        text-underline-offset: 2px;
+                      }
+                      .wp-preview-content blockquote {
+                        border-left: 3px solid ${brand.style.primaryColor};
+                        margin: 28px 0;
+                        padding: 4px 0 4px 20px;
+                        color: #555;
+                        font-style: italic;
+                        font-size: 18px;
+                      }
+                      .wp-preview-content blockquote cite {
+                        display: block;
+                        margin-top: 8px;
+                        font-size: 13px;
+                        font-style: normal;
+                        color: #888;
+                        font-family: system-ui, sans-serif;
+                      }
+                      .wp-preview-content hr {
+                        border: none;
+                        border-top: 1px solid #e8e8e8;
+                        margin: 36px 0;
+                      }
+                      .wp-preview-content table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        margin: 24px 0;
+                        font-family: system-ui, sans-serif;
+                        font-size: 14px;
+                      }
+                      .wp-preview-content th {
+                        background: #f5f5f5;
+                        padding: 10px 14px;
+                        text-align: left;
+                        font-weight: 600;
+                        border: 1px solid #e0e0e0;
+                        color: #333;
+                      }
+                      .wp-preview-content td {
+                        padding: 9px 14px;
+                        border: 1px solid #e8e8e8;
+                        color: #444;
+                      }
+                      .wp-preview-content .wp-block-buttons {
+                        margin: 24px 0;
+                      }
+                      .wp-preview-content .wp-block-button__link {
+                        display: inline-block;
+                        background: ${brand.style.primaryColor};
+                        color: #fff !important;
+                        text-decoration: none !important;
+                        padding: 12px 28px;
+                        border-radius: 6px;
+                        font-family: system-ui, sans-serif;
+                        font-size: 15px;
+                        font-weight: 600;
+                      }
+                      .wp-preview-content figure.wp-block-table {
+                        margin: 0;
+                      }
+                    `}</style>
+                  </div>
+                )}
+
+                {/* ── META TAB ── */}
+                {previewTab === "meta" && (
+                  <div style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
+
+                    {/* SERP preview */}
+                    <div style={{
+                      background: "#fff",
+                      border: "1px solid #e0e0e0",
+                      borderRadius: "10px",
+                      padding: "16px 20px",
+                      fontFamily: "Arial, sans-serif",
+                    }}>
+                      <p style={{ fontSize: "11px", color: "#555", margin: "0 0 4px" }}>Zoekmachinepreview</p>
+                      <p style={{ fontSize: "14px", color: "#1a0dab", margin: "0 0 2px", cursor: "pointer", fontWeight: 400 }}>
+                        {content.title.slice(0, 60)}{content.title.length > 60 ? "..." : ""}
+                      </p>
+                      <p style={{ fontSize: "12px", color: "#006621", margin: "0 0 4px" }}>
+                        {brand.websiteUrl.replace(/\/$/, "")}/{content.slug}
+                      </p>
+                      <p style={{ fontSize: "13px", color: "#545454", margin: 0, lineHeight: 1.5 }}>
+                        {content.metaDescription}
+                      </p>
+                    </div>
+
+                    <div>
+                      <label style={lbl}>Paginatitel</label>
+                      <input type="text" value={content.title}
+                        onChange={(e) => setContent({ ...content, title: e.target.value })} style={inp} />
+                    </div>
+
+                    <div>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "5px" }}>
+                        <label style={{ ...lbl, marginBottom: 0 }}>Meta description</label>
+                        <span style={{
+                          fontSize: "11px", fontWeight: 600,
+                          color: content.metaDescription.length >= 140 && content.metaDescription.length <= 155
+                            ? "#22c55e" : "#f59e0b",
+                        }}>
+                          {content.metaDescription.length} / 155
+                        </span>
+                      </div>
+                      <textarea value={content.metaDescription} rows={3}
+                        onChange={(e) => setContent({ ...content, metaDescription: e.target.value })}
+                        style={{ ...inp, resize: "none" }} />
+                    </div>
+
+                    <div>
+                      <label style={lbl}>URL slug</label>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0" }}>
+                        <span style={{
+                          padding: "9px 10px",
+                          background: "var(--black-4)",
+                          border: "1px solid var(--border)",
+                          borderRight: "none",
+                          borderRadius: "8px 0 0 8px",
+                          fontSize: "12px",
+                          color: "var(--text-dim)",
+                          whiteSpace: "nowrap",
+                          maxWidth: "180px",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}>
+                          {brand.websiteUrl.replace(/\/$/, "")}/
+                        </span>
+                        <input type="text" value={content.slug}
+                          onChange={(e) => setContent({ ...content, slug: e.target.value })}
+                          style={{ ...inp, borderRadius: "0 8px 8px 0", borderLeft: "none" }} />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={lbl}>Excerpt</label>
+                      <textarea value={content.excerpt} rows={2}
+                        onChange={(e) => setContent({ ...content, excerpt: e.target.value })}
+                        style={{ ...inp, resize: "none" }} />
+                    </div>
+
+                    {content.shortDescription && (
+                      <div>
+                        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "5px" }}>
+                          <label style={{ ...lbl, marginBottom: 0 }}>Korte beschrijving (WooCommerce)</label>
+                          <span style={{ fontSize: "11px", color: content.shortDescription.length > 150 ? "#f87171" : "var(--text-dim)" }}>
+                            {content.shortDescription.length}/150
+                          </span>
+                        </div>
+                        <textarea value={content.shortDescription} rows={2}
+                          onChange={(e) => setContent({ ...content, shortDescription: e.target.value })}
+                          style={{ ...inp, resize: "none" }} />
+                      </div>
+                    )}
+
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                      <div>
+                        <label style={lbl}>Categorieën</label>
+                        <div style={{ display: "flex", gap: "5px", flexWrap: "wrap" }}>
+                          {content.suggestedCategories?.map((c) => (
+                            <span key={c} style={{ padding: "3px 9px", background: "var(--black-3)", borderRadius: "5px", fontSize: "12px", color: "var(--text-muted)" }}>{c}</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <label style={lbl}>Tags</label>
+                        <div style={{ display: "flex", gap: "5px", flexWrap: "wrap" }}>
+                          {content.suggestedTags?.map((t) => (
+                            <span key={t} style={{ padding: "3px 9px", background: "var(--black-3)", borderRadius: "5px", fontSize: "12px", color: "var(--text-muted)" }}>{t}</span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── HTML TAB ── */}
+                {previewTab === "html" && (
+                  <div style={{ padding: "0" }}>
+                    <textarea
+                      value={content.content}
+                      onChange={(e) => setContent({ ...content, content: e.target.value })}
+                      style={{
+                        width: "100%",
+                        minHeight: "600px",
+                        padding: "20px",
+                        background: "#0d1117",
+                        border: "none",
+                        borderRadius: "0 0 12px 12px",
+                        color: "#e6edf3",
+                        fontSize: "12.5px",
+                        fontFamily: "'SF Mono', 'Fira Code', monospace",
+                        lineHeight: 1.7,
+                        resize: "vertical",
+                        outline: "none",
+                        boxSizing: "border-box",
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Publish success */}
+              {publishResult?.success && (
+                <div style={{
+                  marginTop: "12px",
+                  padding: "14px 20px",
+                  background: "rgba(62,207,142,0.08)",
+                  border: "1px solid rgba(62,207,142,0.25)",
+                  borderRadius: "10px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}>
+                  <span style={{ color: "var(--success)", fontSize: "14px", fontWeight: 600 }}>✓ Gepubliceerd in WordPress</span>
+                  <a href={publishResult.editUrl} target="_blank" rel="noopener"
+                    style={{ color: "var(--success)", fontSize: "13px", opacity: 0.8, textDecoration: "none" }}>
+                    Bekijk in WP admin →
+                  </a>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
