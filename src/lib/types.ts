@@ -115,17 +115,73 @@ export interface SavedContent {
   createdAt: string;
 }
 
-// ─── Style Profile System ────────────────────────────────────────────────────
+// ─── Style Profile System ──────────────────────────────────────────────────
 
 export interface StyleProfilePageTypeTemplate {
   exists: boolean;
+  content_mode?: "editorial" | "commercial" | "hybrid" | string;
   section_order: string[];
+  heading_pattern?: string;
+  intro_behavior?: string;
+  section_length?: "short" | "medium" | "long" | string;
+  image_behavior?: "low" | "medium" | "high" | string;
   preferred_blocks: string[];
   cta_behavior: string;
   faq_behavior: string;
-  intro_behavior: string;
+  schema_behavior?: string;
   ending_behavior: string;
+  internal_link_behavior?: string;
+  forbidden_behaviors?: string[];
   notes: string[];
+}
+
+export interface VisualStyleProfile {
+  colors: {
+    page_background: string;
+    section_background_light: string;
+    section_background_dark: string;
+    primary_text: string;
+    secondary_text: string;
+    text_on_dark: string;
+    primary_button_bg: string;
+    primary_button_text: string;
+    secondary_button_style: string;
+    accent: string;
+    link_color: string;
+    border_color: string;
+  };
+  typography: {
+    heading_font_style: "serif" | "sans" | "modern" | "minimal" | string;
+    body_font_style: "serif" | "sans" | "modern" | "minimal" | string;
+    heading_weight: "light" | "regular" | "semibold" | "bold" | "extrabold" | string;
+    body_weight: "light" | "regular" | "medium" | string;
+    size_scale: "small" | "medium" | "large" | string;
+    line_height: "tight" | "normal" | "relaxed" | string;
+    heading_letter_spacing: "tight" | "normal" | "wide" | string;
+  };
+  layout: {
+    container_max_width: string;
+    content_max_width: string;
+    section_spacing: "tight" | "medium" | "loose" | string;
+    vertical_rhythm: "tight" | "medium" | "loose" | string;
+    content_padding: string;
+  };
+  buttons: {
+    border_radius: "sharp" | "rounded" | "pill" | string;
+    padding_style: "compact" | "normal" | "spacious" | string;
+    primary_style: string;
+    secondary_style: string;
+    text_transform: "none" | "uppercase" | "capitalize" | string;
+  };
+  sections: {
+    hero_style: "image" | "dark" | "light" | "minimal" | "gradient" | string;
+    cta_section_style: "dark" | "light" | "inverted" | "brand" | string;
+    alternating_backgrounds: boolean;
+    card_style: "flat" | "shadowed" | "bordered" | "none" | string;
+    separator_style: "none" | "line" | "space" | "decorative" | string;
+  };
+  visual_identity: "minimal" | "luxury" | "editorial" | "technical" | "bold" | "soft" | "professional" | string;
+  css_custom_properties?: Record<string, string>;
 }
 
 export interface StyleProfileData {
@@ -143,12 +199,16 @@ export interface StyleProfileData {
       sentence_length: string;
       formality: string;
       cta_tone: string;
+      emotional_tone?: string;
+      editorial_vs_commercial?: string;
+      brand_positioning?: string;
     };
     content_rhythm: {
       intro_length: string;
       paragraph_density: string;
       heading_density: string;
       faq_usage: string;
+      internal_linking_style?: string;
     };
     layout_behavior: {
       overall_style: string;
@@ -174,6 +234,7 @@ export interface StyleProfileData {
     cta_pattern: string | null;
     trust_pattern: string | null;
     blog_ending_pattern: string | null;
+    related_content_pattern?: string | null;
   };
   wordpress_implementation_rules: {
     uses_gutenberg: boolean;
@@ -185,6 +246,7 @@ export interface StyleProfileData {
     forbid_inline_styles: boolean;
     allowed_custom_blocks: string[];
   };
+  visual_style_profile: VisualStyleProfile;
   seo_content_rules: {
     blog_style: string;
     service_page_style: string;
@@ -200,6 +262,7 @@ export interface StyleProfileData {
     must_use_allowed_blocks_only: boolean;
     must_use_allowed_classes_only: boolean;
     must_not_invent_layouts: boolean;
+    must_apply_visual_style_in_preview: boolean;
   };
   profile_quality_notes: {
     strong_signals: string[];
@@ -218,7 +281,7 @@ export interface StyleProfile {
   data: StyleProfileData;
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// ─── Helpers ───────────────────────────────────────────────────────────────
 
 export function createEmptyBrand(id: string, name: string, websiteUrl: string): BrandProfile {
   const now = new Date().toISOString();

@@ -1,6 +1,13 @@
 import { generateText } from "ai";
 import { anthropic } from "@ai-sdk/anthropic";
-import { BrandProfile, ContentBriefing, GeneratedContent, StyleProfile, StyleProfileData } from "./types";
+import {
+  BrandProfile,
+  ContentBriefing,
+  GeneratedContent,
+  StyleProfile,
+  StyleProfileData,
+  VisualStyleProfile,
+} from "./types";
 
 const LENGTH_MAP: Record<string, string> = {
   kort: "approximately 500 words",
@@ -11,18 +18,66 @@ const LENGTH_MAP: Record<string, string> = {
 
 const EMPTY_TEMPLATE = {
   exists: false,
+  content_mode: "editorial" as const,
   section_order: [],
   preferred_blocks: [],
   cta_behavior: "",
   faq_behavior: "",
-  intro_behavior: "",
   ending_behavior: "",
   notes: [],
 };
 
+const DEFAULT_VISUAL: VisualStyleProfile = {
+  colors: {
+    page_background: "#ffffff",
+    section_background_light: "#f9f9f9",
+    section_background_dark: "#1a1a2e",
+    primary_text: "#111111",
+    secondary_text: "#666666",
+    text_on_dark: "#ffffff",
+    primary_button_bg: "#0070c5",
+    primary_button_text: "#ffffff",
+    secondary_button_style: "outlined",
+    accent: "#0070c5",
+    link_color: "#0070c5",
+    border_color: "#e0e0e0",
+  },
+  typography: {
+    heading_font_style: "sans",
+    body_font_style: "sans",
+    heading_weight: "bold",
+    body_weight: "regular",
+    size_scale: "medium",
+    line_height: "relaxed",
+    heading_letter_spacing: "tight",
+  },
+  layout: {
+    container_max_width: "1200px",
+    content_max_width: "780px",
+    section_spacing: "medium",
+    vertical_rhythm: "medium",
+    content_padding: "48px 64px",
+  },
+  buttons: {
+    border_radius: "rounded",
+    padding_style: "normal",
+    primary_style: "solid",
+    secondary_style: "outlined",
+    text_transform: "none",
+  },
+  sections: {
+    hero_style: "light",
+    cta_section_style: "dark",
+    alternating_backgrounds: false,
+    card_style: "flat",
+    separator_style: "line",
+  },
+  visual_identity: "professional",
+};
+
 const PROFILE_JSON_SCHEMA = `{
   "customer_profile_meta": {
-    "profile_version": "1.0",
+    "profile_version": "2.0",
     "mode": "BUILD_STYLE_PROFILE",
     "site_url": "",
     "site_type": "",
@@ -34,13 +89,17 @@ const PROFILE_JSON_SCHEMA = `{
       "style": "",
       "sentence_length": "",
       "formality": "",
-      "cta_tone": ""
+      "cta_tone": "",
+      "emotional_tone": "",
+      "editorial_vs_commercial": "",
+      "brand_positioning": ""
     },
     "content_rhythm": {
       "intro_length": "",
       "paragraph_density": "",
       "heading_density": "",
-      "faq_usage": ""
+      "faq_usage": "",
+      "internal_linking_style": ""
     },
     "layout_behavior": {
       "overall_style": "",
@@ -50,21 +109,63 @@ const PROFILE_JSON_SCHEMA = `{
     }
   },
   "page_type_templates": {
-    "blog_post": { "exists": false, "section_order": [], "preferred_blocks": [], "cta_behavior": "", "faq_behavior": "", "intro_behavior": "", "ending_behavior": "", "notes": [] },
-    "service_page": { "exists": false, "section_order": [], "preferred_blocks": [], "cta_behavior": "", "faq_behavior": "", "intro_behavior": "", "ending_behavior": "", "notes": [] },
-    "location_page": { "exists": false, "section_order": [], "preferred_blocks": [], "cta_behavior": "", "faq_behavior": "", "intro_behavior": "", "ending_behavior": "", "notes": [] },
-    "landing_page": { "exists": false, "section_order": [], "preferred_blocks": [], "cta_behavior": "", "faq_behavior": "", "intro_behavior": "", "ending_behavior": "", "notes": [] },
-    "informational_page": { "exists": false, "section_order": [], "preferred_blocks": [], "cta_behavior": "", "faq_behavior": "", "intro_behavior": "", "ending_behavior": "", "notes": [] }
+    "blog_post": {
+      "exists": false, "content_mode": "editorial",
+      "section_order": [], "heading_pattern": "",
+      "intro_behavior": "", "section_length": "medium",
+      "image_behavior": "low", "preferred_blocks": [],
+      "cta_behavior": "", "faq_behavior": "",
+      "schema_behavior": "", "ending_behavior": "",
+      "internal_link_behavior": "",
+      "forbidden_behaviors": [], "notes": []
+    },
+    "service_page": {
+      "exists": false, "content_mode": "commercial",
+      "section_order": [], "heading_pattern": "",
+      "intro_behavior": "", "section_length": "medium",
+      "image_behavior": "medium", "preferred_blocks": [],
+      "cta_behavior": "", "faq_behavior": "",
+      "schema_behavior": "", "ending_behavior": "",
+      "internal_link_behavior": "",
+      "forbidden_behaviors": [], "notes": []
+    },
+    "location_page": {
+      "exists": false, "content_mode": "hybrid",
+      "section_order": [], "heading_pattern": "",
+      "intro_behavior": "", "section_length": "medium",
+      "image_behavior": "low", "preferred_blocks": [],
+      "cta_behavior": "", "faq_behavior": "",
+      "schema_behavior": "", "ending_behavior": "",
+      "internal_link_behavior": "",
+      "forbidden_behaviors": [], "notes": []
+    },
+    "landing_page": {
+      "exists": false, "content_mode": "commercial",
+      "section_order": [], "heading_pattern": "",
+      "intro_behavior": "", "section_length": "short",
+      "image_behavior": "medium", "preferred_blocks": [],
+      "cta_behavior": "", "faq_behavior": "",
+      "schema_behavior": "", "ending_behavior": "",
+      "internal_link_behavior": "",
+      "forbidden_behaviors": [], "notes": []
+    },
+    "informational_page": {
+      "exists": false, "content_mode": "editorial",
+      "section_order": [], "heading_pattern": "",
+      "intro_behavior": "", "section_length": "medium",
+      "image_behavior": "low", "preferred_blocks": [],
+      "cta_behavior": "", "faq_behavior": "",
+      "schema_behavior": "", "ending_behavior": "",
+      "internal_link_behavior": "",
+      "forbidden_behaviors": [], "notes": []
+    }
   },
   "reusable_section_patterns": {
-    "hero_pattern": null,
-    "intro_pattern": null,
-    "benefits_pattern": null,
-    "process_pattern": null,
-    "faq_pattern": null,
-    "cta_pattern": null,
-    "trust_pattern": null,
-    "blog_ending_pattern": null
+    "hero_pattern": null, "intro_pattern": null,
+    "benefits_pattern": null, "process_pattern": null,
+    "faq_pattern": null, "cta_pattern": null,
+    "trust_pattern": null, "blog_ending_pattern": null,
+    "related_content_pattern": null
   },
   "wordpress_implementation_rules": {
     "uses_gutenberg": true,
@@ -75,6 +176,53 @@ const PROFILE_JSON_SCHEMA = `{
     "forbid_new_classes": true,
     "forbid_inline_styles": true,
     "allowed_custom_blocks": []
+  },
+  "visual_style_profile": {
+    "colors": {
+      "page_background": "",
+      "section_background_light": "",
+      "section_background_dark": "",
+      "primary_text": "",
+      "secondary_text": "",
+      "text_on_dark": "",
+      "primary_button_bg": "",
+      "primary_button_text": "",
+      "secondary_button_style": "",
+      "accent": "",
+      "link_color": "",
+      "border_color": ""
+    },
+    "typography": {
+      "heading_font_style": "",
+      "body_font_style": "",
+      "heading_weight": "",
+      "body_weight": "",
+      "size_scale": "",
+      "line_height": "",
+      "heading_letter_spacing": ""
+    },
+    "layout": {
+      "container_max_width": "",
+      "content_max_width": "",
+      "section_spacing": "",
+      "vertical_rhythm": "",
+      "content_padding": ""
+    },
+    "buttons": {
+      "border_radius": "",
+      "padding_style": "",
+      "primary_style": "",
+      "secondary_style": "",
+      "text_transform": ""
+    },
+    "sections": {
+      "hero_style": "",
+      "cta_section_style": "",
+      "alternating_backgrounds": false,
+      "card_style": "",
+      "separator_style": ""
+    },
+    "visual_identity": ""
   },
   "seo_content_rules": {
     "blog_style": "",
@@ -90,7 +238,8 @@ const PROFILE_JSON_SCHEMA = `{
     "must_match_page_type_template": true,
     "must_use_allowed_blocks_only": true,
     "must_use_allowed_classes_only": true,
-    "must_not_invent_layouts": true
+    "must_not_invent_layouts": true,
+    "must_apply_visual_style_in_preview": true
   },
   "profile_quality_notes": {
     "strong_signals": [],
@@ -104,55 +253,97 @@ export async function buildStyleProfileData(
   websiteContent: string,
   brand: BrandProfile
 ): Promise<StyleProfileData> {
-  const systemPrompt = `You are a senior WordPress implementation engineer, Gutenberg block specialist, and website structure analyst.
+  const systemPrompt = `You are a senior WordPress implementation engineer, Gutenberg block specialist, SEO content architect, and visual design extractor.
 
-Your task: analyze the provided website content and return a structured customer style profile that can be used to generate new content matching the site exactly.
+Your task: analyze the provided website HTML/content and return a complete style profile with BOTH content structure AND visual design tokens.
 
-ANALYSIS RULES:
-1. Analyze at SITE-WIDE level (tone, CTA patterns, trust elements, heading rhythm)
-2. Then analyze each PAGE TYPE separately \u2014 never collapse all types into one template
-3. Only claim block types and CSS classes you actually observe \u2014 never hallucinate
-4. If a pattern is uncertain, mark confidence accordingly
-5. Identify forbidden patterns (what this site never does)
+CRITICAL RULES:
+1. Analyze SITE-WIDE rules first (tone, CTA, trust elements)
+2. Analyze each PAGE TYPE separately — blog_post must NOT inherit service_page structure
+3. Extract VISUAL DESIGN TOKENS: actual colors, typography style, layout dimensions, button styles
+4. Only use classes and blocks you actually observe in the HTML — never hallucinate
+5. For colors: extract from CSS variables, inline styles, class names, or infer from patterns
+6. Forbidden patterns = what this site never does (e.g., no FAQ on blogs, no inline styles)
 
-PAGE TYPES TO DETECT (if data is available):
-- blog_post: editorial content, FAQ, reading time, author info
-- service_page: service description, process, trust signals, CTA
-- location_page: local relevance, geo signals, local CTA
-- landing_page: hero, problem/solution, social proof, conversion CTA
-- informational_page: educational, neutral tone, internal links
+PAGE TYPE DETECTION:
+- blog_post: editorial tone, reading time, author, short CTAs, no hard sales
+- service_page: process steps, trust signals, pricing hints, strong CTA
+- location_page: geo signals, local relevance, soft CTA
+- landing_page: hero, problem/solution, social proof, conversion focus
+- informational_page: neutral, educational, internal links
 
-WORDPRESS ANALYSIS:
-- Identify actual Gutenberg blocks used (core/paragraph, core/heading, core/list, etc.)
-- Identify CSS classes actually present (wp-block-*, custom classes)
-- Detect if custom blocks or page builders are present
-- Detect if inline styles are used or forbidden
+VISUAL EXTRACTION GUIDE:
+- page_background: most common full-page background color
+- section_background_light: alternate light section background
+- section_background_dark: dark hero or CTA section background
+- primary_text: main body text color
+- primary_button_bg: actual CTA button background
+- border_radius: sharp=0px, rounded=4-8px, pill=20px+
+- visual_identity: overall feel (minimal/bold/editorial/luxury/technical/soft/professional)
+- If exact values cannot be determined, use best inference and mark confidence accordingly
 
-OUTPUT: Return ONLY a valid JSON object matching this exact schema. No markdown, no explanation, no backticks.
+OUTPUT: Return ONLY a valid JSON object. No markdown, no explanation, no backticks.
 
 ${PROFILE_JSON_SCHEMA}`;
 
-  const userPrompt = `Website URL: ${brand.websiteUrl}\nBusiness: ${brand.name}\n\nWEBSITE CONTENT TO ANALYZE:\n${websiteContent.slice(0, 40000)}`;
+  const userPrompt = `Website URL: ${brand.websiteUrl}\nBusiness: ${brand.name}\nBrand primary color: ${brand.style.primaryColor}\n\nWEBSITE CONTENT TO ANALYZE:\n${websiteContent.slice(0, 40000)}`;
 
   const { text } = await generateText({
     model: anthropic("claude-sonnet-4-5"),
     system: systemPrompt,
     prompt: userPrompt,
-    maxTokens: 6000,
+    maxTokens: 7000,
   });
 
   const clean = text.replace(/^```(?:json)?\n?|\n?```$/g, "").trim();
   const jsonMatch = clean.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error(`Style profile analysis failed \u2014 no JSON in response`);
+  if (!jsonMatch) throw new Error(`Style profile analysis failed — no JSON in response`);
 
   const parsed = JSON.parse(jsonMatch[0]) as StyleProfileData;
 
-  // Ensure all page type templates exist (fill with empty if missing)
+  // Fill missing page type templates
   const templates = parsed.page_type_templates ?? {};
   for (const t of ["blog_post", "service_page", "location_page", "landing_page", "informational_page"]) {
     if (!templates[t]) templates[t] = { ...EMPTY_TEMPLATE };
   }
   parsed.page_type_templates = templates as StyleProfileData["page_type_templates"];
+
+  // Fall back to defaults for missing visual profile keys
+  if (!parsed.visual_style_profile) {
+    parsed.visual_style_profile = DEFAULT_VISUAL;
+  } else {
+    // Ensure all color keys exist
+    parsed.visual_style_profile.colors = {
+      ...DEFAULT_VISUAL.colors,
+      ...parsed.visual_style_profile.colors,
+    };
+    parsed.visual_style_profile.typography = {
+      ...DEFAULT_VISUAL.typography,
+      ...parsed.visual_style_profile.typography,
+    };
+    parsed.visual_style_profile.layout = {
+      ...DEFAULT_VISUAL.layout,
+      ...parsed.visual_style_profile.layout,
+    };
+    parsed.visual_style_profile.buttons = {
+      ...DEFAULT_VISUAL.buttons,
+      ...parsed.visual_style_profile.buttons,
+    };
+    parsed.visual_style_profile.sections = {
+      ...DEFAULT_VISUAL.sections,
+      ...parsed.visual_style_profile.sections,
+    };
+  }
+
+  // Always overlay known brand color as primary button bg if not explicitly set
+  if (
+    !parsed.visual_style_profile.colors.primary_button_bg ||
+    parsed.visual_style_profile.colors.primary_button_bg === ""
+  ) {
+    parsed.visual_style_profile.colors.primary_button_bg = brand.style.primaryColor;
+    parsed.visual_style_profile.colors.accent = brand.style.primaryColor;
+    parsed.visual_style_profile.colors.link_color = brand.style.primaryColor;
+  }
 
   return parsed;
 }
@@ -174,6 +365,7 @@ export async function generateFromStyleProfile(
   const rules = profile.data.wordpress_implementation_rules;
   const tone = profile.data.site_wide_style_rules.tone_of_voice;
   const rhythm = profile.data.site_wide_style_rules.content_rhythm;
+  const visual = profile.data.visual_style_profile ?? DEFAULT_VISUAL;
 
   const forbiddenWords = brand.tone.verbodenWoorden?.length
     ? `- Forbidden words: ${brand.tone.verbodenWoorden.join(", ")}`
@@ -187,18 +379,20 @@ export async function generateFromStyleProfile(
     brand.language === "de" ? "German" :
     brand.language === "fr" ? "French" : "Dutch";
 
-  const systemPrompt = [
-    `You are a WordPress content generator. Generate content that is INDISTINGUISHABLE from the client's existing website.`,
+  const systemLines = [
+    `You are a WordPress content generator. Generate content INDISTINGUISHABLE from the client's existing website.`,
     ``,
-    `SOURCE OF TRUTH \u2014 STORED STYLE PROFILE:`,
+    `STORED STYLE PROFILE — SOURCE OF TRUTH:`,
     `Site: ${profile.data.customer_profile_meta.site_url}`,
     `Site type: ${profile.data.customer_profile_meta.site_type}`,
-    `Confidence: ${profile.data.customer_profile_meta.analysis_confidence}`,
+    `Visual identity: ${visual.visual_identity}`,
     ``,
-    `TONE OF VOICE:`,
+    `TONE:`,
     `- Style: ${tone.style}`,
-    `- Sentence length: ${tone.sentence_length}`,
     `- Formality: ${tone.formality}`,
+    `- Sentence length: ${tone.sentence_length}`,
+    `- Emotional tone: ${tone.emotional_tone ?? "neutral"}`,
+    `- Editorial vs commercial: ${tone.editorial_vs_commercial ?? "balanced"}`,
     `- CTA tone: ${tone.cta_tone}`,
     ``,
     `CONTENT RHYTHM:`,
@@ -207,44 +401,43 @@ export async function generateFromStyleProfile(
     `- Heading density: ${rhythm.heading_density}`,
     `- FAQ usage: ${rhythm.faq_usage}`,
     ``,
-    `PAGE TYPE TEMPLATE (${templateKey}):`,
-    `Section order: ${template.section_order.join(" \u2192 ") || "(not specified)"}`,
-    `Preferred blocks: ${template.preferred_blocks.join(", ") || "(not specified)"}`,
-    `CTA: ${template.cta_behavior || "(not specified)"}`,
-    `FAQ: ${template.faq_behavior || "(not specified)"}`,
-    `Intro: ${template.intro_behavior || "(not specified)"}`,
-    `Ending: ${template.ending_behavior || "(not specified)"}`,
+    `PAGE TYPE: ${templateKey}`,
+    `Content mode: ${template.content_mode ?? "editorial"}`,
+    `Section order: ${template.section_order.join(" → ") || "(not defined)"}`,
+    `Heading pattern: ${template.heading_pattern ?? "H2 for sections, H3 for subsections"}`,
+    `Intro behavior: ${template.intro_behavior ?? "medium"}`,
+    `Section length: ${template.section_length ?? "medium"}`,
+    `CTA: ${template.cta_behavior || "subtle at end"}`,
+    `FAQ: ${template.faq_behavior || "none"}`,
+    `Ending: ${template.ending_behavior || "CTA"}`,
+    ...(template.forbidden_behaviors?.length
+      ? [`Forbidden for this page type:\n${template.forbidden_behaviors.map((b) => `  - ${b}`).join("\n")}`]
+      : []),
     ``,
-    `ALLOWED BLOCKS ONLY: ${rules.allowed_block_types.join(", ") || "core/paragraph, core/heading, core/list, core/buttons, core/button, core/quote, core/separator, core/group"}`,
-    `ALLOWED CSS CLASSES: ${rules.allowed_css_classes.join(", ") || "(WordPress core classes only)"}`,
-    `FORBID NEW CLASSES: ${rules.forbid_new_classes}`,
-    `FORBID INLINE STYLES: ${rules.forbid_inline_styles}`,
+    `WORDPRESS:`,
+    `Allowed blocks: ${rules.allowed_block_types.join(", ") || "core/paragraph, core/heading, core/list, core/buttons, core/button, core/quote, core/separator, core/group"}`,
+    `Allowed classes: ${rules.allowed_css_classes.join(", ") || "WordPress core classes only"}`,
+    `Forbid new classes: ${rules.forbid_new_classes}`,
+    `Forbid inline styles: ${rules.forbid_inline_styles}`,
     ``,
-    `FORBIDDEN PATTERNS:`,
-    ...(profile.data.forbidden_patterns.length
-      ? profile.data.forbidden_patterns.map((p) => `- ${p}`)
-      : ["- None specified"]),
-    ``,
-    `BRAND INFO:`,
+    `BRAND:`,
     `- Name: ${brand.name}`,
-    `- Website: ${brand.websiteUrl}`,
-    `- Primary color: ${brand.style.primaryColor}`,
-    `- Language: ${brand.language ?? "nl"}`,
     `- Audience: ${brand.tone.doelgroep}`,
+    `- Language: ${langLabel}`,
     forbiddenWords,
     requiredWords,
     ``,
     `ABSOLUTE RULES:`,
     `- NEVER use <h1> tags`,
-    `- NEVER invent CSS classes not in the allowed list`,
-    `- NEVER add inline styles unless profile allows it`,
-    `- NEVER deviate from the page type template section order`,
+    `- NEVER invent CSS classes`,
+    `- NEVER deviate from page type section order`,
     `- Write in ${langLabel}`,
-    `- Follow the stored tone exactly \u2014 do not be more salesy, more generic, or more creative than the profile allows`,
-  ].filter((line) => line !== undefined).join("\n");
+    `- Do NOT import blog structure into service pages or vice versa`,
+    `- Match the stored tone exactly`,
+  ].filter(Boolean).join("\n");
 
   const lines: string[] = [
-    `Generate a ${briefing.type} page using the stored style profile.`,
+    `Generate a ${briefing.type} page matching the stored style profile exactly.`,
     ``,
     `TOPIC: ${briefing.topic}`,
   ];
@@ -264,14 +457,12 @@ export async function generateFromStyleProfile(
     : "";
 
   lines.push("", "OUTPUT: Return ONLY a valid JSON object. No markdown backticks, no explanation.");
-  lines.push(`{\n  "title": "Page title",\n  "slug": "url-slug",\n  "content": "Full Gutenberg block HTML as one string",\n  "metaDescription": "140-155 characters, with focus keyword",\n  "excerpt": "Max 300 characters",\n  "suggestedCategories": ["category"],\n  "suggestedTags": ["tag1", "tag2"],\n  "estimatedReadingTime": 5,\n  "wordCount": 1000${productExtra}\n}`);
-
-  const userPrompt = lines.join("\n");
+  lines.push(`{\n  "title": "Page title",\n  "slug": "url-slug",\n  "content": "Full Gutenberg block HTML as one string",\n  "metaDescription": "140-155 characters",\n  "excerpt": "Max 300 characters",\n  "suggestedCategories": ["category"],\n  "suggestedTags": ["tag1", "tag2"],\n  "estimatedReadingTime": 5,\n  "wordCount": 1000${productExtra}\n}`);
 
   const { text } = await generateText({
     model: anthropic("claude-sonnet-4-5"),
-    system: systemPrompt,
-    prompt: userPrompt,
+    system: systemLines,
+    prompt: lines.join("\n"),
     maxTokens: 8000,
   });
 
