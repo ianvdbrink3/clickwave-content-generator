@@ -66,7 +66,16 @@ export interface BrandProfile {
   language?: string;
 }
 
-export type ContentType = "blog" | "page" | "product" | "landing" | "faq";
+export type ContentType =
+  | "blog"
+  | "service_page"
+  | "location_page"
+  | "landing"
+  | "informational"
+  | "faq"
+  | "product"
+  // legacy aliases kept for backwards compat
+  | "page";
 
 export interface ContentBriefing {
   brandId: string;
@@ -115,6 +124,51 @@ export interface SavedContent {
   createdAt: string;
 }
 
+// ─── Validation ────────────────────────────────────────────────────────────
+
+export interface ContentValidationIssue {
+  rule: string;
+  severity: "error" | "warning";
+  detail: string;
+}
+
+export interface ContentValidationResult {
+  passed: boolean;
+  issues: ContentValidationIssue[];
+}
+
+// ─── Reference Snippets ────────────────────────────────────────────────────
+
+export interface ReferenceSnippets {
+  intro_examples: string[];
+  heading_examples: string[];
+  section_examples: string[];
+  ending_examples: string[];
+  cta_examples: string[];
+  meta_examples: string[];
+  brand_voice_examples: string[];
+  // Per-page-type variants (optional, keyed by page type)
+  by_page_type?: Partial<Record<string, {
+    intro_examples: string[];
+    heading_examples: string[];
+    section_examples: string[];
+    cta_examples: string[];
+  }>>;
+}
+
+// ─── Forbidden Patterns ────────────────────────────────────────────────────
+
+export interface ForbiddenPatterns {
+  forbidden_words: string[];
+  forbidden_phrases: string[];
+  forbidden_sections: string[];
+  forbidden_layout_patterns: string[];
+  forbidden_schema_usage: string[];
+  forbidden_cta_patterns: string[];
+  forbidden_generic_marketing_phrases: string[];
+  forbidden_claim_types: string[];
+}
+
 // ─── Style Profile System ──────────────────────────────────────────────────
 
 export interface StyleProfilePageTypeTemplate {
@@ -123,12 +177,17 @@ export interface StyleProfilePageTypeTemplate {
   section_order: string[];
   heading_pattern?: string;
   intro_behavior?: string;
+  intro_max_paragraphs?: number;
   section_length?: "short" | "medium" | "long" | string;
+  section_length_behavior?: string;
   image_behavior?: "low" | "medium" | "high" | string;
   preferred_blocks: string[];
   cta_behavior: string;
+  cta_allowed?: boolean;
   faq_behavior: string;
+  faq_allowed?: boolean;
   schema_behavior?: string;
+  schema_allowed?: boolean;
   ending_behavior: string;
   internal_link_behavior?: string;
   forbidden_behaviors?: string[];
@@ -236,6 +295,8 @@ export interface StyleProfileData {
     blog_ending_pattern: string | null;
     related_content_pattern?: string | null;
   };
+  reference_snippets?: ReferenceSnippets;
+  forbidden_patterns_structured?: ForbiddenPatterns;
   wordpress_implementation_rules: {
     uses_gutenberg: boolean;
     allowed_block_types: string[];
@@ -321,4 +382,19 @@ export function slugify(text: string): string {
     .replace(/[\u00f9-\u00fc]/g, "u")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+/** Map legacy/UI content types to style profile page type keys */
+export function contentTypeToTemplateKey(type: ContentType): string {
+  const map: Record<string, string> = {
+    blog: "blog_post",
+    service_page: "service_page",
+    location_page: "location_page",
+    landing: "landing_page",
+    informational: "informational_page",
+    faq: "informational_page",
+    product: "service_page",
+    page: "service_page", // legacy
+  };
+  return map[type] ?? "informational_page";
 }
