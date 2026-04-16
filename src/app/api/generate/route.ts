@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getBrand } from "@/lib/brand-store";
 import { generateContent } from "@/lib/claude";
+import { generateFromStyleProfile } from "@/lib/style-profiler";
+import { getStyleProfile } from "@/lib/style-profile-store";
 import { saveContent } from "@/lib/content-store";
 import { ContentBriefing, SavedContent } from "@/lib/types";
 import { randomUUID } from "crypto";
@@ -9,7 +11,8 @@ export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   try {
-    const briefing: ContentBriefing = await req.json();
+    const body = await req.json();
+    const { styleProfileId, ...briefing } = body as ContentBriefing & { styleProfileId?: string };
 
     if (!briefing.brandId || !briefing.topic) {
       return NextResponse.json(
@@ -20,24 +23,30 @@ export async function POST(req: NextRequest) {
 
     const brand = await getBrand(briefing.brandId);
     if (!brand) {
-      return NextResponse.json(
-        { error: "Brand niet gevonden" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Brand niet gevonden" }, { status: 404 });
     }
 
-    const content = await generateContent(brand, briefing);
+    let content;
+    if (styleProfileId) {
+      const profile = await getStyleProfile(briefing.brandId, styleProfileId);
+      if (!profile) {
+        return NextResponse.json({ error: "Stijlprofiel niet gevonden" }, { status: 404 });
+      }
+      content = await generateFromStyleProfile(profile, briefing as ContentBriefing, brand);
+    } else {
+      content = await generateContent(brand, briefing as ContentBriefing);
+    }
 
     const saved: SavedContent = {
       id: randomUUID(),
       brandId: briefing.brandId,
-      briefing,
+      briefing: briefing as ContentBriefing,
       content,
       createdAt: new Date().toISOString(),
     };
     await saveContent(saved);
 
-    return NextResponse.json({ ...content, _savedId: saved.id });
+    return NextResponse.json({ ...content, _savedId: saved.id, _usedStyleProfile: styleProfileId ?? null });
   } catch (error: any) {
     console.error("Generate error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });

@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { BrandProfile, ContentBriefing, ContentType, GeneratedContent } from "@/lib/types";
+import { BrandProfile, ContentBriefing, ContentType, GeneratedContent, StyleProfile } from "@/lib/types";
 
 const CONTENT_TYPES: { value: ContentType; label: string }[] = [
   { value: "blog", label: "Blogartikel" },
@@ -17,7 +17,10 @@ type PreviewTab = "preview" | "meta" | "html";
 
 export default function GeneratePage() {
   const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const [brand, setBrand] = useState<BrandProfile | null>(null);
+  const [styleProfiles, setStyleProfiles] = useState<StyleProfile[]>([]);
+  const [selectedProfileId, setSelectedProfileId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -25,6 +28,7 @@ export default function GeneratePage() {
   const [error, setError] = useState("");
   const [publishResult, setPublishResult] = useState<any>(null);
   const [previewTab, setPreviewTab] = useState<PreviewTab>("preview");
+  const [usedProfileId, setUsedProfileId] = useState<string | null>(null);
 
   const [type, setType] = useState<ContentType>("blog");
   const [topic, setTopic] = useState("");
@@ -37,11 +41,21 @@ export default function GeneratePage() {
   const [productPrice, setProductPrice] = useState("");
 
   useEffect(() => {
-    fetch(`/api/brands/${id}`)
-      .then((res) => res.json())
-      .then((data) => { setBrand(data); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [id]);
+    Promise.all([
+      fetch(`/api/brands/${id}`).then((r) => r.json()),
+      fetch(`/api/style-profiles?brandId=${id}`).then((r) => r.json()),
+    ]).then(([b, p]) => {
+      setBrand(b);
+      const profiles = Array.isArray(p) ? p : [];
+      setStyleProfiles(profiles);
+      // Pre-select profile from URL param
+      const paramId = searchParams.get("styleProfileId");
+      if (paramId && profiles.some((sp: StyleProfile) => sp.id === paramId)) {
+        setSelectedProfileId(paramId);
+      }
+      setLoading(false);
+    }).catch(() => setLoading(false));
+  }, [id, searchParams]);
 
   async function handleGenerate() {
     setGenerating(true);
@@ -49,7 +63,9 @@ export default function GeneratePage() {
     setContent(null);
     setPublishResult(null);
     setPreviewTab("preview");
-    const briefing: ContentBriefing = {
+    setUsedProfileId(null);
+
+    const briefing: ContentBriefing & { styleProfileId?: string } = {
       brandId: id, type, topic, targetLength,
       ...(title && { title }),
       ...(keywords && { keywords: keywords.split(",").map((k) => k.trim()).filter(Boolean) }),
@@ -57,14 +73,20 @@ export default function GeneratePage() {
       ...(additionalInstructions && { additionalInstructions }),
       ...(internalLinks && { internalLinksToInclude: internalLinks.split("\n").map((l) => l.trim()).filter(Boolean) }),
       ...(productPrice && { productPrice }),
+      ...(selectedProfileId && { styleProfileId: selectedProfileId }),
     };
+
     try {
       const res = await fetch("/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(briefing) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Generatie mislukt");
       setContent(data);
-    } catch (err: any) { setError(err.message); }
-    finally { setGenerating(false); }
+      setUsedProfileId(data._usedStyleProfile ?? null);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setGenerating(false);
+    }
   }
 
   async function handlePublish() {
@@ -76,8 +98,11 @@ export default function GeneratePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Publicatie mislukt");
       setPublishResult(data);
-    } catch (err: any) { setError(err.message); }
-    finally { setPublishing(false); }
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setPublishing(false);
+    }
   }
 
   if (loading) return <p style={{ color: "var(--text-muted)" }}>Laden...</p>;
@@ -96,6 +121,7 @@ export default function GeneratePage() {
 
   const cleanHtml = content?.content.replace(/<!--[^>]*-->/g, "") ?? "";
   const primaryColor = brand.style.primaryColor;
+  const activeProfile = styleProfiles.find((p) => p.id === usedProfileId);
 
   return (
     <div>
@@ -107,7 +133,12 @@ export default function GeneratePage() {
             <p style={{ color: "var(--text-muted)", fontSize: "13px", margin: 0 }}>Content genereren</p>
           </div>
         </div>
-        <Link href={`/brands/${id}/history`} style={{ fontSize: "12px", color: "var(--gold)", textDecoration: "none", opacity: 0.7 }}>Geschiedenis →</Link>
+        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+          <Link href={`/brands/${id}/style-profiles`} style={{ fontSize: "12px", color: "var(--text-dim)", textDecoration: "none" }}>
+            ◈ Stijlprofielen {styleProfiles.length > 0 && <span style={{ color: "var(--gold)" }}>({styleProfiles.length})</span>}
+          </Link>
+          <Link href={`/brands/${id}/history`} style={{ fontSize: "12px", color: "var(--gold)", textDecoration: "none", opacity: 0.7 }}>Geschiedenis →</Link>
+        </div>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: "20px", alignItems: "start" }}>
@@ -120,6 +151,35 @@ export default function GeneratePage() {
           position: "sticky", top: "24px",
         }}>
           <h2 style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-muted)", margin: 0, textTransform: "uppercase", letterSpacing: "0.08em" }}>Briefing</h2>
+
+          {/* Style profile selector */}
+          {styleProfiles.length > 0 && (
+            <div style={{
+              padding: "10px 12px",
+              background: selectedProfileId ? "rgba(212,180,101,0.07)" : "var(--black-3)",
+              border: `1px solid ${selectedProfileId ? "rgba(212,180,101,0.25)" : "var(--border)"}`,
+              borderRadius: "8px",
+            }}>
+              <label style={{ ...lbl, marginBottom: "6px", color: selectedProfileId ? "var(--gold)" : "var(--text-muted)" }}>
+                ◈ Stijlprofiel {selectedProfileId ? "actief" : "(optioneel)"}
+              </label>
+              <select
+                value={selectedProfileId}
+                onChange={(e) => setSelectedProfileId(e.target.value)}
+                style={{ ...inp, background: "transparent", cursor: "pointer", padding: "7px 10px" }}
+              >
+                <option value="">Geen — gebruik merkprofiel</option>
+                {styleProfiles.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+              {selectedProfileId && (
+                <p style={{ margin: "6px 0 0", fontSize: "11.5px", color: "var(--text-dim)" }}>
+                  Content wordt gegenereerd op basis van de structuur van de bestaande website
+                </p>
+              )}
+            </div>
+          )}
 
           <div>
             <label style={lbl}>Type</label>
@@ -197,14 +257,14 @@ export default function GeneratePage() {
 
           <button onClick={handleGenerate} disabled={generating || !topic.trim()} style={{
             padding: "11px 0", width: "100%",
-            background: generating || !topic.trim() ? "var(--black-3)" : "var(--gold)",
+            background: generating || !topic.trim() ? "var(--black-3)" : selectedProfileId ? primaryColor : "var(--gold)",
             border: "none", borderRadius: "9px",
-            color: generating || !topic.trim() ? "var(--text-dim)" : "var(--black)",
+            color: generating || !topic.trim() ? "var(--text-dim)" : "#fff",
             fontSize: "13.5px", fontWeight: 700,
             cursor: generating || !topic.trim() ? "not-allowed" : "pointer",
             fontFamily: "inherit", transition: "all 0.15s",
           }}>
-            {generating ? "Genereren..." : "Genereer content →"}
+            {generating ? "Genereren..." : selectedProfileId ? "Genereer met stijlprofiel →" : "Genereer content →"}
           </button>
         </div>
 
@@ -219,7 +279,9 @@ export default function GeneratePage() {
           {generating && (
             <div style={{ background: "var(--black-1)", border: "1px solid var(--border)", borderRadius: "12px", padding: "80px 24px", textAlign: "center" }}>
               <div style={{ width: "36px", height: "36px", borderRadius: "50%", border: "2px solid var(--gold)", borderTopColor: "transparent", margin: "0 auto 20px", animation: "spin 0.8s linear infinite" }} />
-              <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: "0 0 6px" }}>Content wordt gegenereerd...</p>
+              <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: "0 0 6px" }}>
+                {selectedProfileId ? "Content genereren op basis van stijlprofiel..." : "Content wordt gegenereerd..."}
+              </p>
               <p style={{ color: "var(--text-dim)", fontSize: "12.5px", margin: 0 }}>Dit duurt 20–60 seconden</p>
               <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
             </div>
@@ -229,6 +291,12 @@ export default function GeneratePage() {
             <div style={{ background: "var(--black-1)", border: "1px dashed var(--border)", borderRadius: "12px", padding: "80px 24px", textAlign: "center" }}>
               <div style={{ fontSize: "32px", marginBottom: "14px", opacity: 0.2 }}>◎</div>
               <p style={{ color: "var(--text-dim)", fontSize: "13.5px" }}>Vul de briefing in en klik op &quot;Genereer content&quot;</p>
+              {styleProfiles.length === 0 && (
+                <p style={{ color: "var(--text-dim)", fontSize: "12px", marginTop: "8px", opacity: 0.6 }}>
+                  <Link href={`/brands/${id}/style-profiles`} style={{ color: "var(--gold)", textDecoration: "none" }}>Maak een stijlprofiel aan</Link>
+                  {" "}voor content die perfect past bij de bestaande website
+                </p>
+              )}
             </div>
           )}
 
@@ -242,7 +310,7 @@ export default function GeneratePage() {
                 border: "1px solid var(--border)",
                 borderBottomWidth: 0,
               }}>
-                <div style={{ display: "flex" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0" }}>
                   {(["preview", "meta", "html"] as PreviewTab[]).map((tab) => (
                     <button key={tab} onClick={() => setPreviewTab(tab)} style={{
                       padding: "12px 16px", background: "none", border: "none",
@@ -254,6 +322,13 @@ export default function GeneratePage() {
                       {tab === "preview" ? "Preview" : tab === "meta" ? "SEO & Meta" : "HTML"}
                     </button>
                   ))}
+                  {activeProfile && (
+                    <span style={{
+                      marginLeft: "8px", padding: "2px 8px",
+                      background: "rgba(212,180,101,0.1)", border: "1px solid rgba(212,180,101,0.2)",
+                      borderRadius: "4px", fontSize: "11px", color: "var(--gold)", fontWeight: 600,
+                    }}>◈ {activeProfile.name}</span>
+                  )}
                 </div>
                 <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
                   <span style={{ fontSize: "11.5px", color: "var(--text-dim)" }}>
@@ -288,7 +363,6 @@ export default function GeneratePage() {
                 {/* PREVIEW TAB */}
                 {previewTab === "preview" && (
                   <div>
-                    {/* Fake browser bar */}
                     <div style={{
                       background: "#f5f5f5", borderBottom: "1px solid #e0e0e0",
                       padding: "8px 16px", display: "flex", alignItems: "center", gap: "8px",
@@ -307,7 +381,6 @@ export default function GeneratePage() {
                       </div>
                     </div>
 
-                    {/* Article */}
                     <div style={{ padding: "48px 64px 64px", maxWidth: "780px", margin: "0 auto", fontFamily: "Georgia, 'Times New Roman', serif" }}>
                       {content.suggestedCategories?.[0] && (
                         <div style={{ fontSize: "11px", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: primaryColor, marginBottom: "16px", fontFamily: "system-ui, sans-serif" }}>
@@ -323,6 +396,12 @@ export default function GeneratePage() {
                         <span>{new Date().toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })}</span>
                         <span>·</span>
                         <span>{content.estimatedReadingTime} min leestijd</span>
+                        {activeProfile && (
+                          <>
+                            <span>·</span>
+                            <span style={{ color: "#aaa" }}>◈ {activeProfile.name}</span>
+                          </>
+                        )}
                       </div>
                       {content.shortDescription && (
                         <p style={{ fontSize: "18px", lineHeight: 1.6, color: "#333", marginBottom: "32px", fontStyle: "italic", borderLeft: `3px solid ${primaryColor}`, paddingLeft: "16px" }}>
@@ -366,7 +445,6 @@ export default function GeneratePage() {
                 {/* META TAB */}
                 {previewTab === "meta" && (
                   <div style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
-                    {/* SERP preview */}
                     <div style={{ background: "#fff", border: "1px solid #e0e0e0", borderRadius: "10px", padding: "16px 20px", fontFamily: "Arial, sans-serif" }}>
                       <p style={{ fontSize: "11px", color: "#555", margin: "0 0 4px" }}>Zoekmachinepreview</p>
                       <p style={{ fontSize: "14px", color: "#1a0dab", margin: "0 0 2px", fontWeight: 400 }}>
