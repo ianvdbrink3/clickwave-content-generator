@@ -1,13 +1,18 @@
-import { kv } from "@vercel/kv";
+import { Redis } from "@upstash/redis";
 import { BrandProfile } from "./types";
+
+const redis = new Redis({
+  url: process.env.UPSTASH_REDIS_REST_URL!,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+});
 
 const PREFIX = "brand:";
 
 export async function getAllBrands(): Promise<BrandProfile[]> {
-  const keys = await kv.keys(`${PREFIX}*`);
+  const keys = await redis.keys(`${PREFIX}*`);
   if (keys.length === 0) return [];
   const brands = await Promise.all(
-    keys.map((key) => kv.get<BrandProfile>(key))
+    keys.map((key) => redis.get<BrandProfile>(key))
   );
   return (brands.filter(Boolean) as BrandProfile[]).sort((a, b) =>
     a.name.localeCompare(b.name)
@@ -15,19 +20,19 @@ export async function getAllBrands(): Promise<BrandProfile[]> {
 }
 
 export async function getBrand(id: string): Promise<BrandProfile | null> {
-  return kv.get<BrandProfile>(`${PREFIX}${id}`);
+  return redis.get<BrandProfile>(`${PREFIX}${id}`);
 }
 
 export async function saveBrand(brand: BrandProfile): Promise<void> {
   brand.updatedAt = new Date().toISOString();
-  await kv.set(`${PREFIX}${brand.id}`, brand);
+  await redis.set(`${PREFIX}${brand.id}`, brand);
 }
 
 export async function deleteBrand(id: string): Promise<void> {
-  await kv.del(`${PREFIX}${id}`);
+  await redis.del(`${PREFIX}${id}`);
 }
 
 export async function brandExists(id: string): Promise<boolean> {
-  const brand = await kv.get(`${PREFIX}${id}`);
+  const brand = await redis.get(`${PREFIX}${id}`);
   return brand !== null;
 }
