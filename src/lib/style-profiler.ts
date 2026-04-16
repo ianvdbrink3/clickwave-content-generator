@@ -110,8 +110,8 @@ Your task: analyze the provided website content and return a structured customer
 
 ANALYSIS RULES:
 1. Analyze at SITE-WIDE level (tone, CTA patterns, trust elements, heading rhythm)
-2. Then analyze each PAGE TYPE separately — never collapse all types into one template
-3. Only claim block types and CSS classes you actually observe — never hallucinate
+2. Then analyze each PAGE TYPE separately \u2014 never collapse all types into one template
+3. Only claim block types and CSS classes you actually observe \u2014 never hallucinate
 4. If a pattern is uncertain, mark confidence accordingly
 5. Identify forbidden patterns (what this site never does)
 
@@ -132,11 +132,7 @@ OUTPUT: Return ONLY a valid JSON object matching this exact schema. No markdown,
 
 ${PROFILE_JSON_SCHEMA}`;
 
-  const userPrompt = `Website URL: ${brand.websiteUrl}
-Business: ${brand.name}
-
-WEBSITE CONTENT TO ANALYZE:
-${websiteContent.slice(0, 40000)}`;
+  const userPrompt = `Website URL: ${brand.websiteUrl}\nBusiness: ${brand.name}\n\nWEBSITE CONTENT TO ANALYZE:\n${websiteContent.slice(0, 40000)}`;
 
   const { text } = await generateText({
     model: anthropic("claude-sonnet-4-5"),
@@ -147,7 +143,7 @@ ${websiteContent.slice(0, 40000)}`;
 
   const clean = text.replace(/^```(?:json)?\n?|\n?```$/g, "").trim();
   const jsonMatch = clean.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error(`Style profile analysis failed — no JSON in response`);
+  if (!jsonMatch) throw new Error(`Style profile analysis failed \u2014 no JSON in response`);
 
   const parsed = JSON.parse(jsonMatch[0]) as StyleProfileData;
 
@@ -179,95 +175,98 @@ export async function generateFromStyleProfile(
   const tone = profile.data.site_wide_style_rules.tone_of_voice;
   const rhythm = profile.data.site_wide_style_rules.content_rhythm;
 
-  const systemPrompt = `You are a WordPress content generator. Generate content that is INDISTINGUISHABLE from the client's existing website.
+  const forbiddenWords = brand.tone.verbodenWoorden?.length
+    ? `- Forbidden words: ${brand.tone.verbodenWoorden.join(", ")}`
+    : "";
+  const requiredWords = brand.tone.verplichtWoorden?.length
+    ? `- Required words: ${brand.tone.verplichtWoorden.join(", ")}`
+    : "";
 
-SOURCE OF TRUTH — STORED STYLE PROFILE:
-Site: ${profile.data.customer_profile_meta.site_url}
-Site type: ${profile.data.customer_profile_meta.site_type}
-Confidence: ${profile.data.customer_profile_meta.analysis_confidence}
+  const langLabel =
+    brand.language === "en" ? "English" :
+    brand.language === "de" ? "German" :
+    brand.language === "fr" ? "French" : "Dutch";
 
-TONE OF VOICE:
-- Style: ${tone.style}
-- Sentence length: ${tone.sentence_length}
-- Formality: ${tone.formality}
-- CTA tone: ${tone.cta_tone}
+  const systemPrompt = [
+    `You are a WordPress content generator. Generate content that is INDISTINGUISHABLE from the client's existing website.`,
+    ``,
+    `SOURCE OF TRUTH \u2014 STORED STYLE PROFILE:`,
+    `Site: ${profile.data.customer_profile_meta.site_url}`,
+    `Site type: ${profile.data.customer_profile_meta.site_type}`,
+    `Confidence: ${profile.data.customer_profile_meta.analysis_confidence}`,
+    ``,
+    `TONE OF VOICE:`,
+    `- Style: ${tone.style}`,
+    `- Sentence length: ${tone.sentence_length}`,
+    `- Formality: ${tone.formality}`,
+    `- CTA tone: ${tone.cta_tone}`,
+    ``,
+    `CONTENT RHYTHM:`,
+    `- Intro: ${rhythm.intro_length}`,
+    `- Paragraph density: ${rhythm.paragraph_density}`,
+    `- Heading density: ${rhythm.heading_density}`,
+    `- FAQ usage: ${rhythm.faq_usage}`,
+    ``,
+    `PAGE TYPE TEMPLATE (${templateKey}):`,
+    `Section order: ${template.section_order.join(" \u2192 ") || "(not specified)"}`,
+    `Preferred blocks: ${template.preferred_blocks.join(", ") || "(not specified)"}`,
+    `CTA: ${template.cta_behavior || "(not specified)"}`,
+    `FAQ: ${template.faq_behavior || "(not specified)"}`,
+    `Intro: ${template.intro_behavior || "(not specified)"}`,
+    `Ending: ${template.ending_behavior || "(not specified)"}`,
+    ``,
+    `ALLOWED BLOCKS ONLY: ${rules.allowed_block_types.join(", ") || "core/paragraph, core/heading, core/list, core/buttons, core/button, core/quote, core/separator, core/group"}`,
+    `ALLOWED CSS CLASSES: ${rules.allowed_css_classes.join(", ") || "(WordPress core classes only)"}`,
+    `FORBID NEW CLASSES: ${rules.forbid_new_classes}`,
+    `FORBID INLINE STYLES: ${rules.forbid_inline_styles}`,
+    ``,
+    `FORBIDDEN PATTERNS:`,
+    ...(profile.data.forbidden_patterns.length
+      ? profile.data.forbidden_patterns.map((p) => `- ${p}`)
+      : ["- None specified"]),
+    ``,
+    `BRAND INFO:`,
+    `- Name: ${brand.name}`,
+    `- Website: ${brand.websiteUrl}`,
+    `- Primary color: ${brand.style.primaryColor}`,
+    `- Language: ${brand.language ?? "nl"}`,
+    `- Audience: ${brand.tone.doelgroep}`,
+    forbiddenWords,
+    requiredWords,
+    ``,
+    `ABSOLUTE RULES:`,
+    `- NEVER use <h1> tags`,
+    `- NEVER invent CSS classes not in the allowed list`,
+    `- NEVER add inline styles unless profile allows it`,
+    `- NEVER deviate from the page type template section order`,
+    `- Write in ${langLabel}`,
+    `- Follow the stored tone exactly \u2014 do not be more salesy, more generic, or more creative than the profile allows`,
+  ].filter((line) => line !== undefined).join("\n");
 
-CONTENT RHYTHM:
-- Intro: ${rhythm.intro_length}
-- Paragraph density: ${rhythm.paragraph_density}
-- Heading density: ${rhythm.heading_density}
-- FAQ usage: ${rhythm.faq_usage}
-
-PAGE TYPE TEMPLATE (${templateKey}):
-Section order: ${template.section_order.join(" → ")}
-Preferred blocks: ${template.preferred_blocks.join(", ")}
-CTA: ${template.cta_behavior}
-FAQ: ${template.faq_behavior}
-Intro: ${template.intro_behavior}
-Ending: ${template.ending_behavior}
-
-ALLOWED BLOCKS ONLY: ${rules.allowed_block_types.join(", ") || "core/paragraph, core/heading, core/list, core/buttons, core/button, core/quote, core/separator, core/group"}
-ALLOWED CSS CLASSES: ${rules.allowed_css_classes.join(", ") || "(WordPress core classes only)"}
-FORBID NEW CLASSES: ${rules.forbid_new_classes}
-FORBID INLINE STYLES: ${rules.forbid_inline_styles}
-
-FORBIDDEN PATTERNS:
-${profile.data.forbidden_patterns.map((p) => `- ${p}`).join("\n") || "- None specified"}
-
-BRAND INFO:
-- Name: ${brand.name}
-- Website: ${brand.websiteUrl}
-- Primary color: ${brand.style.primaryColor}
-- Language: ${brand.language ?? "nl"}
-- Audience: ${brand.tone.doelgroep}
-${brand.tone.verbodenWoorden?.length ? `- Forbidden words: ${brand.tone.verbodenWoorden.join(", ")}` : ""}
-${brand.tone.verplichtWoorden?.length ? ? `- Required words: ${brand.tone.verplichtWoorden.join(", ")}` : ""}
-
-ABSOLUTE RULES:
-- NEVER use <h1> tags
-- NEVER invent CSS classes not in the allowed list
-- NEVER add inline styles unless profile allows it
-- NEVER deviate from the page type template section order
-- Write in ${brand.language === "en" ? "English" : brand.language === "de" ? "German" : brand.language === "fr" ? "French" : "Dutch"}
-- Follow the stored tone exactly — do not be more salesy, more generic, or more creative than the profile allows`;
-
-  const userPrompt = `Generate a ${briefing.type} page using the stored style profile.
-
-TOPIC: ${briefing.topic}${
-    briefing.title ? `\nTITLE: ${briefing.title}` : ""
-  }${
-    briefing.keywords?.length ? `\nFOCUS KEYWORDS: ${briefing.keywords.join(", ")}` : ""
-  }${
-    briefing.secondaryKeywords?.length
-      ? `\nSECONDARY KEYWORDS: ${briefing.secondaryKeywords.join(", ")}`
-      : ""
+  const lines: string[] = [
+    `Generate a ${briefing.type} page using the stored style profile.`,
+    ``,
+    `TOPIC: ${briefing.topic}`,
+  ];
+  if (briefing.title) lines.push(`TITLE: ${briefing.title}`);
+  if (briefing.keywords?.length) lines.push(`FOCUS KEYWORDS: ${briefing.keywords.join(", ")}`);
+  if (briefing.secondaryKeywords?.length) lines.push(`SECONDARY KEYWORDS: ${briefing.secondaryKeywords.join(", ")}`);
+  lines.push(`LENGTH: ${LENGTH_MAP[briefing.targetLength] ?? "approximately 1000 words"}`);
+  if (briefing.additionalInstructions) lines.push(`EXTRA INSTRUCTIONS: ${briefing.additionalInstructions}`);
+  if (briefing.internalLinksToInclude?.length) {
+    lines.push(`INTERNAL LINKS TO INCLUDE:`);
+    briefing.internalLinksToInclude.forEach((l) => lines.push(l));
   }
-LENGTH: ${LENGTH_MAP[briefing.targetLength] ?? "approximately 1000 words"}${
-    briefing.additionalInstructions ? `\nEXTRA INSTRUCTIONS: ${briefing.additionalInstructions}` : ""
-  }${
-    briefing.internalLinksToInclude?.length
-      ? `\nINTERNAL LINKS TO INCLUDE:\n${briefing.internalLinksToInclude.join("\n")}`
-      : ""
-  }${
-    briefing.productPrice ? `\nPRICE: ${briefing.productPrice}` : ""
-  }
+  if (briefing.productPrice) lines.push(`PRICE: ${briefing.productPrice}`);
 
-OUTPUT: Return ONLY a valid JSON object. No markdown backticks, no explanation.
-{
-  "title": "Page title",
-  "slug": "url-slug",
-  "content": "Full Gutenberg block HTML as one string",
-  "metaDescription": "140-155 characters, with focus keyword",
-  "excerpt": "Max 300 characters",
-  "suggestedCategories": ["category"],
-  "suggestedTags": ["tag1", "tag2"],
-  "estimatedReadingTime": 5,
-  "wordCount": 1000${
-    briefing.type === "product"
-      ? `,\n  "shortDescription": "Max 150 characters product summary",\n  "productAttributes": []`
-      : ""
-  }
-}`;
+  const productExtra = briefing.type === "product"
+    ? `,\n  "shortDescription": "Max 150 characters product summary",\n  "productAttributes": []`
+    : "";
+
+  lines.push("", "OUTPUT: Return ONLY a valid JSON object. No markdown backticks, no explanation.");
+  lines.push(`{\n  "title": "Page title",\n  "slug": "url-slug",\n  "content": "Full Gutenberg block HTML as one string",\n  "metaDescription": "140-155 characters, with focus keyword",\n  "excerpt": "Max 300 characters",\n  "suggestedCategories": ["category"],\n  "suggestedTags": ["tag1", "tag2"],\n  "estimatedReadingTime": 5,\n  "wordCount": 1000${productExtra}\n}`);
+
+  const userPrompt = lines.join("\n");
 
   const { text } = await generateText({
     model: anthropic("claude-sonnet-4-5"),
