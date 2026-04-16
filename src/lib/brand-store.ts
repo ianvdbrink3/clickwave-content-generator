@@ -1,9 +1,12 @@
 import { Redis } from "@upstash/redis";
 import { BrandProfile } from "./types";
 
+// Supports both naming conventions:
+// - UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (new)
+// - KV_REST_API_URL / KV_REST_API_TOKEN (from old @vercel/kv integration)
 const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+  url: (process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL)!,
+  token: (process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN)!,
 });
 
 const PREFIX = "brand:";
