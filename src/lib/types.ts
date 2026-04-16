@@ -62,11 +62,15 @@ export interface BrandProfile {
     useTableOfContents?: boolean;
     imagePlaceholders?: boolean;
   };
+
+  language?: string;
 }
+
+export type ContentType = "blog" | "page" | "product" | "landing" | "faq";
 
 export interface ContentBriefing {
   brandId: string;
-  type: "blog" | "page";
+  type: ContentType;
   topic: string;
   title?: string;
   keywords?: string[];
@@ -75,6 +79,8 @@ export interface ContentBriefing {
   additionalInstructions?: string;
   competitors?: string[];
   internalLinksToInclude?: string[];
+  productAttributes?: { name: string; value: string }[];
+  productPrice?: string;
 }
 
 export interface GeneratedContent {
@@ -88,6 +94,8 @@ export interface GeneratedContent {
   estimatedReadingTime: number;
   wordCount: number;
   keywordDensity?: Record<string, number>;
+  shortDescription?: string;
+  productAttributes?: { name: string; value: string }[];
 }
 
 export interface WpPublishResult {
@@ -98,6 +106,15 @@ export interface WpPublishResult {
   error?: string;
 }
 
+export interface SavedContent {
+  id: string;
+  brandId: string;
+  briefing: ContentBriefing;
+  content: GeneratedContent;
+  wpResult?: WpPublishResult;
+  createdAt: string;
+}
+
 export function createEmptyBrand(id: string, name: string, websiteUrl: string): BrandProfile {
   const now = new Date().toISOString();
   return {
@@ -106,6 +123,7 @@ export function createEmptyBrand(id: string, name: string, websiteUrl: string): 
     websiteUrl,
     createdAt: now,
     updatedAt: now,
+    language: "nl",
     wp: {
       apiUrl: `${websiteUrl.replace(/\/$/, "")}/wp-json/wp/v2`,
       username: "",
@@ -114,16 +132,8 @@ export function createEmptyBrand(id: string, name: string, websiteUrl: string): 
       seoPlugin: "yoast",
       useGutenberg: true,
     },
-    style: {
-      primaryColor: "#0070c5",
-      secondaryColor: "#054c84",
-    },
-    tone: {
-      formality: "neutraal",
-      perspective: "je/jij",
-      doelgroep: "",
-      kenmerken: [],
-    },
+    style: { primaryColor: "#0070c5", secondaryColor: "#054c84" },
+    tone: { formality: "neutraal", perspective: "je/jij", doelgroep: "", kenmerken: [] },
     referenceContent: [],
     seo: {
       metaDescriptionStyle: "Max 155 tekens, begin met actief werkwoord",
@@ -136,11 +146,11 @@ export function createEmptyBrand(id: string, name: string, websiteUrl: string): 
 export function slugify(text: string): string {
   return text
     .toLowerCase()
-    .replace(/[àáâãäå]/g, "a")
-    .replace(/[èéêë]/g, "e")
-    .replace(/[ìíîï]/g, "i")
-    .replace(/[òóôõö]/g, "o")
-    .replace(/[ùúûü]/g, "u")
+    .replace(/[\u00e0-\u00e5]/g, "a")
+    .replace(/[\u00e8-\u00eb]/g, "e")
+    .replace(/[\u00ec-\u00ef]/g, "i")
+    .replace(/[\u00f2-\u00f6]/g, "o")
+    .replace(/[\u00f9-\u00fc]/g, "u")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getBrand } from "@/lib/brand-store";
 import { generateContent } from "@/lib/claude";
-import { ContentBriefing } from "@/lib/types";
+import { saveContent } from "@/lib/content-store";
+import { ContentBriefing, SavedContent } from "@/lib/types";
+import { randomUUID } from "crypto";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,7 +27,17 @@ export async function POST(req: NextRequest) {
     }
 
     const content = await generateContent(brand, briefing);
-    return NextResponse.json(content);
+
+    const saved: SavedContent = {
+      id: randomUUID(),
+      brandId: briefing.brandId,
+      briefing,
+      content,
+      createdAt: new Date().toISOString(),
+    };
+    await saveContent(saved);
+
+    return NextResponse.json({ ...content, _savedId: saved.id });
   } catch (error: any) {
     console.error("Generate error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
