@@ -82,6 +82,10 @@ const DEFAULT_VISUAL: VisualStyleProfile = {
   visual_identity: "professional",
 };
 
+// QW-4: Hard cap on forbidden-pattern lists to prevent pathological prompt bloat,
+// while still letting Claude see the full meaningful list instead of just 6 items.
+const FORBIDDEN_HARD_CAP = 50;
+
 // ─── BUILD ────────────────────────────────────────────────────────────────────
 
 export async function buildStyleProfileData(
@@ -307,20 +311,36 @@ export async function generateFromStyleProfile(
     }
   }
 
-  // Build forbidden patterns section
+  // ─── QW-4: Build forbidden patterns section ─────────────────────────────
+  // Previously this was capped at 6–10 items per list, which meant Claude
+  // only saw a small fraction of the patterns the profiler extracted. Caps
+  // are now raised to FORBIDDEN_HARD_CAP (50) and items are formatted as a
+  // bullet list instead of a comma string, which reads far more clearly
+  // in the system prompt.
   const forbiddenLines: string[] = [];
+  const fmtBulletList = (items: string[]) =>
+    items.slice(0, FORBIDDEN_HARD_CAP).map((s) => `  - "${s}"`).join("\n");
+
   if (forbidden) {
     if (forbidden.forbidden_generic_marketing_phrases?.length) {
-      forbiddenLines.push(`NEVER use these generic phrases: ${forbidden.forbidden_generic_marketing_phrases.slice(0, 6).join(", ")}`);
+      forbiddenLines.push(
+        `NEVER use these generic marketing phrases (regenerate if any appear):\n${fmtBulletList(forbidden.forbidden_generic_marketing_phrases)}`
+      );
     }
     if (forbidden.forbidden_words?.length) {
-      forbiddenLines.push(`NEVER use these words: ${forbidden.forbidden_words.slice(0, 10).join(", ")}`);
+      forbiddenLines.push(
+        `NEVER use these words:\n${fmtBulletList(forbidden.forbidden_words)}`
+      );
     }
     if (forbidden.forbidden_phrases?.length) {
-      forbiddenLines.push(`NEVER use these phrases: ${forbidden.forbidden_phrases.slice(0, 6).join(", ")}`);
+      forbiddenLines.push(
+        `NEVER use these phrases:\n${fmtBulletList(forbidden.forbidden_phrases)}`
+      );
     }
     if (forbidden.forbidden_claim_types?.length) {
-      forbiddenLines.push(`NEVER make these claim types: ${forbidden.forbidden_claim_types.join(", ")}`);
+      forbiddenLines.push(
+        `NEVER make these claim types:\n${fmtBulletList(forbidden.forbidden_claim_types)}`
+      );
     }
     if (template.faq_allowed === false) {
       forbiddenLines.push(`NEVER include a FAQ section — this page type does not use them`);
@@ -332,9 +352,15 @@ export async function generateFromStyleProfile(
       forbiddenLines.push(`NEVER add a CTA — this page type does not include them`);
     }
   }
-  // Always include site-level forbidden patterns
+  // Always include site-level forbidden patterns (capped at FORBIDDEN_HARD_CAP,
+  // previously capped at 8)
   if (profile.data.forbidden_patterns?.length) {
-    forbiddenLines.push(`Site-wide forbidden patterns: ${profile.data.forbidden_patterns.slice(0, 8).join(", ")}`);
+    forbiddenLines.push(
+      `Site-wide forbidden patterns:\n${profile.data.forbidden_patterns
+        .slice(0, FORBIDDEN_HARD_CAP)
+        .map((s) => `  - ${s}`)
+        .join("\n")}`
+    );
   }
 
   const systemLines = [
@@ -535,4 +561,84 @@ export function validateGeneratedContent(
 
   const errors = issues.filter((i) => i.severity === "error");
   return { passed: errors.length === 0, issues };
+}
+
+// ─── RETRY WRAPPER (HIR-2) ───────────────────────────────────────────────────
+/**
+ * Generate with closed-loop validation. If validation finds errors
+ * (severity=error), regenerate with the issue list injected as feedback.
+ *
+ * Warnings do not trigger a retry — they are reported but accepted.
+ * Errors are treated as hard-stops that must be fixed.
+ *
+ * Max attempts is configurable (default 2) to bound cost.
+ */
+export async function generateFromStyleProfileWithRetry(
+  profile: StyleProfile,
+  briefing: ContentBriefing,
+  brand: BrandProfile,
+  options: { maxAttempts?: number } = {}
+): Promise<{
+  content: GeneratedContent;
+  validation: ContentValidationResult;
+  attempts: number;
+  attemptHistory: Array<{ validation: ContentValidationResult }>;
+}> {
+  const maxAttempts = Math.max(1, options.maxAttempts ?? 2);
+  const attemptHistory: Array<{ validation: ContentValidationResult }> = [];
+
+  let lastContent: GeneratedContent | null = null;
+  let lastValidation: ContentValidationResult | null = null;
+  let previousErrors: string[] = [];
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const content = await generateFromStyleProfile(
+      profile,
+      // On retry, stuff the previous errors into additionalInstructions so
+      // the next attempt explicitly knows what to avoid. This is the
+      // feedback-loop mechanism HIR-2 describes.
+      attempt === 1
+        ? briefing
+        : {
+            ...briefing,
+            additionalInstructions: [
+              briefing.additionalInstructions ?? "",
+              ``,
+              `PREVIOUS ATTEMPT FAILED VALIDATION. Fix these issues in this retry:`,
+              ...previousErrors.map((e) => `- ${e}`),
+              ``,
+              `Regenerate the entire content addressing every issue above.`,
+            ].filter(Boolean).join("\n"),
+          },
+      brand
+    );
+
+    const validation = validateGeneratedContent(content, profile, briefing);
+    attemptHistory.push({ validation });
+
+    lastContent = content;
+    lastValidation = validation;
+
+    if (validation.passed) {
+      return { content, validation, attempts: attempt, attemptHistory };
+    }
+
+    // Collect error details for the next retry's feedback
+    previousErrors = validation.issues
+      .filter((i) => i.severity === "error")
+      .map((i) => `[${i.rule}] ${i.detail}`);
+
+    // If no errors (only warnings), we're done even if passed=false edge-case
+    if (previousErrors.length === 0) {
+      return { content, validation, attempts: attempt, attemptHistory };
+    }
+  }
+
+  // Max attempts reached — return the last attempt with its validation state
+  return {
+    content: lastContent!,
+    validation: lastValidation!,
+    attempts: maxAttempts,
+    attemptHistory,
+  };
 }
