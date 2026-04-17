@@ -10,8 +10,8 @@ import {
   ContentValidationResult,
   GeneratedContent,
   StyleProfile,
-  VisualStyleProfile,
 } from "@/lib/types";
+import ContentPreview from "@/components/ContentPreview";
 
 const CONTENT_TYPES: { value: ContentType; label: string; desc: string }[] = [
   { value: "blog", label: "Blog", desc: "Blogartikel" },
@@ -23,67 +23,30 @@ const CONTENT_TYPES: { value: ContentType; label: string; desc: string }[] = [
   { value: "product", label: "Product", desc: "Productpagina" },
 ];
 
-type PreviewTab = "preview" | "meta" | "html";
+// ─── WP post-type mapping per ContentType ──────────────────────────────────
+// QW-1 fix: service_page / location_page / landing / faq / informational
+// were incorrectly mapped to "post", which published them as blog posts.
+// They should be "page" in WordPress. Only `blog` is a WP post.
+const WP_PAGE_TYPES: ContentType[] = [
+  "service_page",
+  "location_page",
+  "landing",
+  "faq",
+  "informational",
+  "page", // legacy alias — still handled defensively
+];
+const WP_POST_TYPES: ContentType[] = ["blog"];
 
-function buildPreviewCSS(v: VisualStyleProfile, fallbackAccent: string): string {
-  const btnRadius =
-    v.buttons.border_radius === "sharp" ? "0px" :
-    v.buttons.border_radius === "pill" ? "50px" :
-    v.buttons.border_radius === "rounded" ? "6px" :
-    v.buttons.border_radius || "6px";
-
-  const btnPadding =
-    v.buttons.padding_style === "compact" ? "8px 18px" :
-    v.buttons.padding_style === "spacious" ? "16px 36px" :
-    "12px 28px";
-
-  const headingWeight =
-    v.typography.heading_weight === "extrabold" ? "800" :
-    v.typography.heading_weight === "bold" ? "700" :
-    v.typography.heading_weight === "semibold" ? "600" :
-    v.typography.heading_weight === "regular" ? "400" :
-    v.typography.heading_weight === "light" ? "300" : "700";
-
-  const bodyFont = v.typography.body_font_style === "serif"
-    ? "Georgia, 'Times New Roman', serif"
-    : "system-ui, -apple-system, sans-serif";
-  const headingFont = v.typography.heading_font_style === "serif"
-    ? "Georgia, 'Times New Roman', serif"
-    : "system-ui, -apple-system, sans-serif";
-  const lineHeight = v.typography.line_height === "tight" ? "1.5" :
-    v.typography.line_height === "relaxed" ? "1.85" : "1.75";
-
-  const btnBg = v.colors.primary_button_bg || fallbackAccent;
-  const btnText = v.colors.primary_button_text || "#ffffff";
-  const linkColor = v.colors.link_color || fallbackAccent;
-  const primaryText = v.colors.primary_text || "#111111";
-  const secondaryText = v.colors.secondary_text || "#666666";
-  const borderColor = v.colors.border_color || "#e0e0e0";
-  const accent = v.colors.accent || fallbackAccent;
-
-  return `
-    .wp-preview-content { font-family: ${bodyFont}; font-size: 17px; line-height: ${lineHeight}; color: ${primaryText}; }
-    .wp-preview-content p { margin: 0 0 20px; }
-    .wp-preview-content h2 { font-family: ${headingFont}; font-size: 26px; font-weight: ${headingWeight}; color: ${primaryText}; margin: 40px 0 16px; line-height: 1.25; }
-    .wp-preview-content h3 { font-family: ${headingFont}; font-size: 20px; font-weight: ${headingWeight}; color: ${primaryText}; margin: 28px 0 12px; line-height: 1.3; }
-    .wp-preview-content h4 { font-family: ${headingFont}; font-size: 17px; font-weight: 600; color: ${primaryText}; margin: 20px 0 8px; }
-    .wp-preview-content ul, .wp-preview-content ol { margin: 0 0 20px 24px; padding: 0; }
-    .wp-preview-content li { margin-bottom: 6px; }
-    .wp-preview-content strong, .wp-preview-content b { font-weight: 700; color: ${primaryText}; }
-    .wp-preview-content em, .wp-preview-content i { font-style: italic; }
-    .wp-preview-content a { color: ${linkColor}; text-decoration: underline; text-underline-offset: 2px; }
-    .wp-preview-content blockquote { border-left: 3px solid ${accent}; margin: 28px 0; padding: 4px 0 4px 20px; color: ${secondaryText}; font-style: italic; font-size: 18px; }
-    .wp-preview-content blockquote cite { display: block; margin-top: 8px; font-size: 13px; font-style: normal; color: ${secondaryText}; font-family: system-ui, sans-serif; }
-    .wp-preview-content hr { border: none; border-top: 1px solid ${borderColor}; margin: 36px 0; }
-    .wp-preview-content table { width: 100%; border-collapse: collapse; margin: 24px 0; font-family: system-ui, sans-serif; font-size: 14px; }
-    .wp-preview-content th { background: ${v.colors.section_background_light || "#f5f5f5"}; padding: 10px 14px; text-align: left; font-weight: 600; border: 1px solid ${borderColor}; color: ${primaryText}; }
-    .wp-preview-content td { padding: 9px 14px; border: 1px solid ${borderColor}; color: ${secondaryText}; }
-    .wp-preview-content .wp-block-buttons { margin: 24px 0; }
-    .wp-preview-content .wp-block-button__link { display: inline-block; background: ${btnBg}; color: ${btnText} !important; text-decoration: none !important; padding: ${btnPadding}; border-radius: ${btnRadius}; font-family: system-ui, sans-serif; font-size: 15px; font-weight: 600; text-transform: ${v.buttons.text_transform || "none"}; }
-    .wp-preview-content figure.wp-block-table { margin: 0; }
-    .wp-preview-meta-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: ${accent}; margin-bottom: 16px; font-family: system-ui, sans-serif; }
-  `;
+function resolveWpType(type: ContentType): "post" | "page" | "product" {
+  if (type === "product") return "product";
+  if (WP_PAGE_TYPES.includes(type)) return "page";
+  if (WP_POST_TYPES.includes(type)) return "post";
+  // Safe fallback: unknown types go to `page` (pages are safer than posts —
+  // they don't appear in the blog feed by default).
+  return "page";
 }
+
+type PreviewTab = "preview" | "meta" | "html";
 
 export default function GeneratePage() {
   const { id } = useParams<{ id: string }>();
@@ -96,6 +59,7 @@ export default function GeneratePage() {
   const [publishing, setPublishing] = useState(false);
   const [content, setContent] = useState<GeneratedContent | null>(null);
   const [validation, setValidation] = useState<ContentValidationResult | null>(null);
+  const [attempts, setAttempts] = useState<number>(1);
   const [error, setError] = useState("");
   const [publishResult, setPublishResult] = useState<{ success: boolean; editUrl?: string } | null>(null);
   const [previewTab, setPreviewTab] = useState<PreviewTab>("preview");
@@ -120,9 +84,16 @@ export default function GeneratePage() {
       setBrand(b);
       const profiles = Array.isArray(p) ? p : [];
       setStyleProfiles(profiles);
+
+      // QW-2: Auto-select the most recent style profile if the user didn't
+      // explicitly pass one via URL. This makes the profile-driven path the
+      // default and reduces fallback to generic generation.
       const paramId = searchParams.get("styleProfileId");
       if (paramId && profiles.some((sp: StyleProfile) => sp.id === paramId)) {
         setSelectedProfileId(paramId);
+      } else if (profiles.length > 0) {
+        // profiles come back sorted most-recent-first
+        setSelectedProfileId(profiles[0].id);
       }
       setLoading(false);
     }).catch(() => setLoading(false));
@@ -137,6 +108,7 @@ export default function GeneratePage() {
     setPreviewTab("preview");
     setUsedProfileId(null);
     setShowValidation(false);
+    setAttempts(1);
 
     const briefing: ContentBriefing & { styleProfileId?: string } = {
       brandId: id, type, topic, targetLength,
@@ -159,6 +131,7 @@ export default function GeneratePage() {
       if (!res.ok) throw new Error(data.error || "Generatie mislukt");
       setContent(data);
       setUsedProfileId(data._usedStyleProfile ?? null);
+      setAttempts(data._attempts ?? 1);
       if (data._validation) {
         setValidation(data._validation);
         if (!data._validation.passed) setShowValidation(true);
@@ -174,7 +147,7 @@ export default function GeneratePage() {
     if (!content) return;
     setPublishing(true); setError("");
     try {
-      const wpType = type === "product" ? "product" : (type === "page" || type === "landing" || type === "faq") ? "page" : "post";
+      const wpType = resolveWpType(type);
       const res = await fetch("/api/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -204,33 +177,9 @@ export default function GeneratePage() {
     color: "var(--text-muted)", marginBottom: "5px",
   };
 
-  const cleanHtml = content?.content.replace(/<!--[^>]*-->/g, "") ?? "";
   const primaryColor = brand.style.primaryColor;
   const activeProfile = styleProfiles.find((p) => p.id === usedProfileId);
   const visual = activeProfile?.data?.visual_style_profile;
-
-  const previewBg = visual?.colors?.page_background || "#ffffff";
-  const previewCss = visual ? buildPreviewCSS(visual, primaryColor) : `
-    .wp-preview-content { font-size: 17px; line-height: 1.8; color: #222; }
-    .wp-preview-content p { margin: 0 0 20px; }
-    .wp-preview-content h2 { font-size: 26px; font-weight: 700; color: #111; margin: 40px 0 16px; }
-    .wp-preview-content h3 { font-size: 20px; font-weight: 600; color: #222; margin: 28px 0 12px; }
-    .wp-preview-content h4 { font-size: 17px; font-weight: 600; color: #333; margin: 20px 0 8px; }
-    .wp-preview-content ul, .wp-preview-content ol { margin: 0 0 20px 24px; }
-    .wp-preview-content li { margin-bottom: 6px; }
-    .wp-preview-content a { color: ${primaryColor}; text-decoration: underline; }
-    .wp-preview-content blockquote { border-left: 3px solid ${primaryColor}; margin: 28px 0; padding: 4px 0 4px 20px; color: #555; font-style: italic; }
-    .wp-preview-content hr { border: none; border-top: 1px solid #e8e8e8; margin: 36px 0; }
-    .wp-preview-content .wp-block-buttons { margin: 24px 0; }
-    .wp-preview-content .wp-block-button__link { display: inline-block; background: ${primaryColor}; color: #fff !important; text-decoration: none !important; padding: 12px 28px; border-radius: 6px; font-size: 15px; font-weight: 600; }
-    .wp-preview-meta-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: ${primaryColor}; margin-bottom: 16px; }
-  `;
-
-  const contentPadding = visual?.layout?.content_padding || "48px 64px 64px";
-  const contentMaxWidth = visual?.layout?.content_max_width || "780px";
-  const titleColor = visual?.colors?.primary_text || "#111";
-  const metaColor = visual?.colors?.secondary_text || "#777";
-  const borderColor = visual?.colors?.border_color || "#e8e8e8";
   const accentColor = visual?.colors?.accent || primaryColor;
 
   const validationErrors = validation?.issues.filter((i) => i.severity === "error") ?? [];
@@ -290,6 +239,18 @@ export default function GeneratePage() {
                   Preview past zich aan op de stijl van de website
                 </p>
               )}
+            </div>
+          )}
+
+          {styleProfiles.length === 0 && (
+            <div style={{
+              padding: "10px 12px", background: "rgba(245,158,11,0.08)",
+              border: "1px solid rgba(245,158,11,0.25)", borderRadius: "8px",
+            }}>
+              <p style={{ margin: 0, fontSize: "11.5px", color: "#f59e0b" }}>
+                Geen stijlprofiel beschikbaar. Wacht tot automatische detectie klaar is,
+                of <Link href={`/brands/${id}/style-profiles`} style={{ color: "#f59e0b" }}>maak er handmatig een aan</Link>.
+              </p>
             </div>
           )}
 
@@ -405,13 +366,18 @@ export default function GeneratePage() {
               borderRadius: "10px",
             }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                   <span style={{ fontSize: "13px", fontWeight: 600, color: validation.passed ? "var(--success)" : "var(--error)" }}>
                     {validation.passed ? "✓ Validatie geslaagd" : `✗ ${validationErrors.length} fout${validationErrors.length !== 1 ? "en" : ""}`}
                   </span>
                   {validationWarnings.length > 0 && (
                     <span style={{ fontSize: "12px", color: "#f59e0b" }}>
                       · {validationWarnings.length} waarschuwing{validationWarnings.length !== 1 ? "en" : ""}
+                    </span>
+                  )}
+                  {attempts > 1 && (
+                    <span style={{ fontSize: "11.5px", color: "var(--text-dim)", padding: "2px 7px", background: "var(--black-3)", borderRadius: "4px" }}>
+                      {attempts}× gegenereerd
                     </span>
                   )}
                 </div>
@@ -452,7 +418,9 @@ export default function GeneratePage() {
               <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: "0 0 6px" }}>
                 {selectedProfileId ? "Content genereren op basis van stijlprofiel..." : "Content wordt gegenereerd..."}
               </p>
-              <p style={{ color: "var(--text-dim)", fontSize: "12.5px", margin: 0 }}>Dit duurt 20–60 seconden</p>
+              <p style={{ color: "var(--text-dim)", fontSize: "12.5px", margin: 0 }}>
+                Dit duurt 20–60 seconden{selectedProfileId ? " (incl. validatie + retries)" : ""}
+              </p>
               <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
             </div>
           )}
@@ -525,93 +493,19 @@ export default function GeneratePage() {
 
               {/* Tab content */}
               <div style={{
-                background: previewTab === "preview" ? previewBg : "var(--black-1)",
+                background: "var(--black-1)",
                 border: "1px solid var(--border)", borderTop: "none",
                 borderRadius: "0 0 12px 12px", overflow: "hidden",
               }}>
 
                 {previewTab === "preview" && (
-                  <div>
-                    <div style={{
-                      background: "#f0f0f0", borderBottom: `1px solid ${borderColor}`,
-                      padding: "8px 16px", display: "flex", alignItems: "center", gap: "8px",
-                    }}>
-                      <div style={{ display: "flex", gap: "5px" }}>
-                        {["#ff5f57","#febc2e","#28c840"].map(c => (
-                          <div key={c} style={{ width: "10px", height: "10px", borderRadius: "50%", background: c }} />
-                        ))}
-                      </div>
-                      <div style={{
-                        flex: 1, background: "#fff", border: "1px solid #d0d0d0",
-                        borderRadius: "5px", padding: "3px 10px",
-                        fontSize: "11.5px", color: "#555", fontFamily: "system-ui, sans-serif",
-                      }}>
-                        {brand.websiteUrl.replace(/\/$/, "")}/{content.slug}
-                      </div>
-                      {visual && (
-                        <span style={{ fontSize: "10.5px", color: "#888", fontFamily: "system-ui, sans-serif", whiteSpace: "nowrap" }}>
-                          ◈ stijl: {visual.visual_identity}
-                        </span>
-                      )}
-                    </div>
-
-                    <div style={{ padding: contentPadding, maxWidth: contentMaxWidth, margin: "0 auto" }}>
-                      {content.suggestedCategories?.[0] && (
-                        <div className="wp-preview-meta-label">{content.suggestedCategories[0]}</div>
-                      )}
-                      <h1 style={{
-                        fontSize: "36px",
-                        fontWeight: visual?.typography?.heading_weight === "extrabold" ? 800 : 700,
-                        lineHeight: 1.2, color: titleColor, margin: "0 0 16px",
-                        letterSpacing: "-0.02em",
-                        fontFamily: visual?.typography?.heading_font_style === "serif"
-                          ? "Georgia, 'Times New Roman', serif"
-                          : "system-ui, -apple-system, sans-serif",
-                      }}>
-                        {content.title}
-                      </h1>
-                      <div style={{
-                        display: "flex", alignItems: "center", gap: "16px",
-                        marginBottom: "32px", paddingBottom: "24px",
-                        borderBottom: `1px solid ${borderColor}`,
-                        fontFamily: "system-ui, sans-serif", fontSize: "13px", color: metaColor,
-                      }}>
-                        <span>Door <strong style={{ color: titleColor }}>{brand.name}</strong></span>
-                        <span>·</span>
-                        <span>{new Date().toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" })}</span>
-                        <span>·</span>
-                        <span>{content.estimatedReadingTime} min leestijd</span>
-                        {activeProfile && (
-                          <><span>·</span><span style={{ opacity: 0.5 }}>◈ {activeProfile.name}</span></>
-                        )}
-                      </div>
-                      {content.shortDescription && (
-                        <p style={{
-                          fontSize: "18px", lineHeight: 1.6, color: metaColor,
-                          marginBottom: "32px", fontStyle: "italic",
-                          borderLeft: `3px solid ${accentColor}`, paddingLeft: "16px",
-                        }}>{content.shortDescription}</p>
-                      )}
-                      <div className="wp-preview-content" dangerouslySetInnerHTML={{ __html: cleanHtml }} />
-                      {content.suggestedTags?.length > 0 && (
-                        <div style={{
-                          marginTop: "48px", paddingTop: "24px",
-                          borderTop: `1px solid ${borderColor}`,
-                          display: "flex", gap: "6px", flexWrap: "wrap",
-                          fontFamily: "system-ui, sans-serif",
-                        }}>
-                          {content.suggestedTags.map((tag) => (
-                            <span key={tag} style={{
-                              padding: "4px 10px",
-                              background: visual?.colors?.section_background_light || "#f0f0f0",
-                              borderRadius: "20px", fontSize: "12px", color: metaColor,
-                            }}>{tag}</span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <style>{previewCss}</style>
-                  </div>
+                  /* QW-3: Preview via iframe-isolated ContentPreview component */
+                  <ContentPreview
+                    content={content}
+                    brand={brand}
+                    activeProfile={activeProfile}
+                    height={900}
+                  />
                 )}
 
                 {previewTab === "meta" && (
