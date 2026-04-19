@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { BrandProfile, createEmptyBrand, slugify } from "@/lib/types";
+import { BrandProfile, CONTENT_MODES, ContentMode, createEmptyBrand, slugify } from "@/lib/types";
 
 interface BrandFormProps {
   mode: "new" | "edit";
@@ -144,6 +144,10 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
   const [wpPostStatus, setWpPostStatus] = useState<"draft" | "pending">(initialBrand?.wp.defaultPostStatus ?? "draft");
   const [wpSeoPlugin, setWpSeoPlugin] = useState<"yoast" | "rankmath" | "none">(initialBrand?.wp.seoPlugin ?? "yoast");
   const [wpGutenberg, setWpGutenberg] = useState(initialBrand?.wp.useGutenberg ?? true);
+  const [wpContentMode, setWpContentMode] = useState<ContentMode>(
+    initialBrand?.wp.contentMode ??
+    (initialBrand?.wp.useGutenberg === false ? "classic_html" : "gutenberg")
+  );
   const [wpDefaultCategory, setWpDefaultCategory] = useState(initialBrand?.wp.defaultCategory?.toString() ?? "");
   const [wpDefaultAuthor, setWpDefaultAuthor] = useState(initialBrand?.wp.defaultAuthor?.toString() ?? "");
   const [primaryColor, setPrimaryColor] = useState(initialBrand?.style.primaryColor ?? "#0070c5");
@@ -307,6 +311,7 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
         apiUrl: wpApiUrl || `${websiteUrl.replace(/\/$/, "")}/wp-json/wp/v2`,
         username: wpUsername, applicationPassword: wpPassword,
         defaultPostStatus: wpPostStatus, seoPlugin: wpSeoPlugin, useGutenberg: wpGutenberg,
+        contentMode: wpContentMode,
         ...(wpDefaultCategory && { defaultCategory: parseInt(wpDefaultCategory) }),
         ...(wpDefaultAuthor && { defaultAuthor: parseInt(wpDefaultAuthor) }),
       },
@@ -491,6 +496,24 @@ export default function BrandForm({ mode, initialBrand }: BrandFormProps) {
             </Field>
           </Grid>
           <Toggle value={wpGutenberg} onChange={setWpGutenberg} label="Gutenberg blocks gebruiken" />
+
+          <Field
+            label="Content output formaat"
+            hint="Hoe moet de AI gegenereerde content klaarzetten voor WordPress?"
+          >
+            <select
+              value={wpContentMode}
+              onChange={(e) => setWpContentMode(e.target.value as ContentMode)}
+              style={selectStyle}
+            >
+              {CONTENT_MODES.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
+            <p style={{ fontSize: "11.5px", color: "var(--text-dim)", margin: "6px 0 0" }}>
+              {CONTENT_MODES.find((m) => m.value === wpContentMode)?.desc ?? ""}
+            </p>
+          </Field>
         </Section>
 
         {/* Visuele stijl */}

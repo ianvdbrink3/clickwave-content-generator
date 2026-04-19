@@ -1,4 +1,5 @@
 import { BrandProfile, GeneratedContent, WpPublishResult } from "./types";
+import { renderContent } from "./renderer";
 
 function getAuthHeader(brand: BrandProfile): string {
   const credentials = Buffer.from(
@@ -33,14 +34,26 @@ export async function testConnection(
 export async function publishToWordPress(
   brand: BrandProfile,
   content: GeneratedContent,
-  type: "post" | "page" = "post"
+  type: "post" | "page" | "product" = "post"
 ): Promise<WpPublishResult> {
-  const endpoint = `${brand.wp.apiUrl}/${type === "post" ? "posts" : "pages"}`;
+  // Pick WP REST endpoint based on post type. For product we still hit the
+  // standard WP pages endpoint in v1 — WooCommerce's own /wc/v3/products
+  // endpoint has a different schema that's out of scope for Fase 1.
+  const endpointPath =
+    type === "post" ? "posts" :
+    type === "page" ? "pages" :
+    "posts"; // product falls back to post for now
+  const endpoint = `${brand.wp.apiUrl}/${endpointPath}`;
+
+  // ─── Fase 1: Render content according to brand's content mode ──────────
+  // The LLM generates Gutenberg HTML; renderer.ts converts to the target
+  // format. For Elementor mode, we also get extra post_meta to include.
+  const rendered = renderContent(content.content, brand);
 
   const body: Record<string, any> = {
     title: content.title,
     slug: content.slug,
-    content: content.content,
+    content: rendered.content,
     excerpt: content.excerpt,
     status: brand.wp.defaultPostStatus,
   };
@@ -52,19 +65,41 @@ export async function publishToWordPress(
     body.author = brand.wp.defaultAuthor;
   }
 
-  // SEO meta velden
+  // ─── Post meta ─────────────────────────────────────────────────────────
+  // We collect meta values from three sources:
+  //   1. SEO plugin (Yoast / RankMath) — meta description + focus keyword
+  //   2. Elementor mode — _elementor_data + _elementor_edit_mode
+  //   3. Brand-configured defaults (future)
+  //
+  // Note: WP REST API only accepts meta keys that are registered via
+  // register_post_meta() with show_in_rest=true. Yoast and RankMath plugins
+  // register their own keys. For Elementor meta to work, the Clickwave
+  // Bridge plugin (Fase 2) must register those keys — without the plugin,
+  // the elementor meta is silently ignored by WP. That's okay: the classic
+  // HTML fallback content is still present, so the post remains viewable.
+  const meta: Record<string, any> = {};
+
   if (content.metaDescription) {
     if (brand.wp.seoPlugin === "yoast") {
-      body.meta = {
-        _yoast_wpseo_metadesc: content.metaDescription,
-        _yoast_wpseo_focuskw: content.suggestedTags?.[0] || "",
-      };
+      meta._yoast_wpseo_metadesc = content.metaDescription;
+      meta._yoast_wpseo_focuskw = content.suggestedTags?.[0] || "";
     } else if (brand.wp.seoPlugin === "rankmath") {
-      body.meta = {
-        rank_math_description: content.metaDescription,
-        rank_math_focus_keyword: content.suggestedTags?.[0] || "",
-      };
+      meta.rank_math_description = content.metaDescription;
+      meta.rank_math_focus_keyword = content.suggestedTags?.[0] || "";
     }
+  }
+
+  if (rendered.meta?.elementorData) {
+    meta._elementor_data = rendered.meta.elementorData;
+    meta._elementor_edit_mode = rendered.meta.elementorEditMode ?? "builder";
+    // Elementor also needs a template type hint. "wp-page" is generic enough
+    // to work for both pages and posts; Elementor Pro themes sometimes use
+    // "wp-post" but we keep it simple here.
+    meta._elementor_template_type = type === "page" ? "wp-page" : "wp-post";
+  }
+
+  if (Object.keys(meta).length > 0) {
+    body.meta = meta;
   }
 
   try {

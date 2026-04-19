@@ -14,6 +14,18 @@ export interface BrandProfile {
     defaultAuthor?: number;
     seoPlugin: "yoast" | "rankmath" | "none";
     useGutenberg: boolean;
+    /**
+     * Content output mode. Determines how generated content is formatted for
+     * this brand's WordPress install.
+     *   - "gutenberg"   → wp:paragraph, wp:heading, wp:buttons, etc. (default)
+     *   - "classic_html" → plain HTML for Classic Editor or themes w/o blocks
+     *   - "elementor"   → Elementor widget JSON (requires the Clickwave Bridge plugin
+     *                     for full fidelity; without plugin, falls back to HTML)
+     *
+     * Kept optional for backwards-compat with existing brands that don't have
+     * this field yet; renderer defaults to "gutenberg" when unset.
+     */
+    contentMode?: ContentMode;
   };
 
   style: {
@@ -65,6 +77,18 @@ export interface BrandProfile {
 
   language?: string;
 }
+
+/**
+ * Content output mode for a brand. Controls format of generated HTML and
+ * how it gets pushed to WordPress on publish.
+ */
+export type ContentMode = "gutenberg" | "classic_html" | "elementor";
+
+export const CONTENT_MODES: { value: ContentMode; label: string; desc: string }[] = [
+  { value: "gutenberg",    label: "Gutenberg",    desc: "Block editor (modern WordPress). Output met wp:paragraph, wp:heading, etc." },
+  { value: "classic_html", label: "Classic HTML", desc: "Platte HTML voor Classic Editor of themes zonder block-support." },
+  { value: "elementor",    label: "Elementor",    desc: "Elementor widget-structuur. Voor beste resultaat: installeer de Clickwave Bridge plugin." },
+];
 
 export type ContentType =
   | "blog"
@@ -360,6 +384,7 @@ export function createEmptyBrand(id: string, name: string, websiteUrl: string): 
       defaultPostStatus: "draft",
       seoPlugin: "yoast",
       useGutenberg: true,
+      contentMode: "gutenberg",
     },
     style: { primaryColor: "#0070c5", secondaryColor: "#054c84" },
     tone: { formality: "neutraal", perspective: "je/jij", doelgroep: "", kenmerken: [] },
@@ -397,4 +422,9 @@ export function contentTypeToTemplateKey(type: ContentType): string {
     page: "service_page", // legacy
   };
   return map[type] ?? "informational_page";
+}
+
+/** Resolve a brand's content mode with a safe default for brands that don't have the field set. */
+export function resolveContentMode(brand: BrandProfile): ContentMode {
+  return brand.wp.contentMode ?? (brand.wp.useGutenberg === false ? "classic_html" : "gutenberg");
 }
